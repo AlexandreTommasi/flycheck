@@ -1,0 +1,25 @@
+﻿name: Tarefa do roadmap
+description: Uma tarefa semanal do roadmap do TCC
+title: "[Semana X] "
+labels: ["roadmap"]
+body:
+  - type: input
+    id: responsavel
+    attributes:
+      label: Responsável
+      placeholder: Alexandre, Matheus, Antonio ou Davi
+    validations:
+      required: true
+  - type: input
+    id: semana
+    attributes:
+      label: Semana do roadmap
+      placeholder: "Ex: Semana 3 (14/09 a 20/09)"
+    validations:
+      required: true
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que precisa ser feito
+    validations:
+      required: true
