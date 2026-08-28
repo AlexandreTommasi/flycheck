@@ -1,0 +1,19 @@
+﻿{
+  "name": "@flycheck/extension",
+  "version": "0.0.1",
+  "description": "Extensão VSCode do FlyCheck",
+  "main": "./src/extension.js",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@flycheck/core": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "@types/vscode": "^1.85.0"
+  }
+}

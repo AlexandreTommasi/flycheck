@@ -1,0 +1,18 @@
+﻿# Dependências
+node_modules/
+
+# Build
+dist/
+out/
+*.vsix
+
+# Ambiente e segredos
+.env
+.env.local
+
+# Editor
+.vscode-test/
+*.log
+
+# Sistema
+.DS_Store

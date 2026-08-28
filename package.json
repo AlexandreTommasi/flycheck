@@ -1,0 +1,14 @@
+﻿{
+  "name": "flycheck",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Extensão VSCode que analisa código gerado por IA e devolve feedback educativo através de um personagem",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present"
+  }
+}
