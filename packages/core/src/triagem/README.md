@@ -16,12 +16,13 @@ Ele faz duas coisas:
 
 ## 2. Onde está o código
 
+```
 packages/core/src/triagem/
-├── arquivos.ts — encontra todos os .js/.ts/.jsx/.tsx do workspace (ignora node_modules, dist, out)
-├── secrets.ts — roda o secretlint em cada arquivo
-├── padroesPerigosos.ts — analisa a AST de cada arquivo, procurando os 4 padrões perigosos
-└── index.ts — scanWorkspace(rootPath): orquestra tudo e devolve a lista de achados
-
+├── arquivos.ts        — descobre arquivos do workspace (ignora node_modules, dist, out, *.test.*, *.spec.*)
+├── secrets.ts         — detecta segredos expostos via secretlint
+├── padroesPerigosos.ts — detecta padrões perigosos via AST (Babel)
+└── index.ts           — scanWorkspace(rootPath): orquestra tudo e devolve a lista de achados
+```
 
 ---
 
@@ -33,12 +34,12 @@ Cada achado segue o tipo `Achado`, definido em `packages/core/src/types.ts`:
 
 ```typescript
 interface Achado {
-  id: string;                    // hash único (arquivo + linha + categoria)
+  id: string;              // sha256(arquivo + linhaInicio + categoria)[0:12]
   arquivo: string;
   linhaInicio: number;
-  linhaFim: number;               // cobre o bloco/statement inteiro, não só a linha do token
+  linhaFim: number;        // cobre o bloco/statement inteiro, não só a linha do token
   severidade: "critico" | "importante" | "sugestao";
-  categoria: string;               // sempre um valor de CategoriaTriagem quando origem = "triagem"
+  categoria: string;       // sempre um valor de CategoriaTriagem quando origem = "triagem"
   origem: "triagem" | "analise" | "feedback";
   descricaoTecnica: string;
 }
@@ -53,9 +54,17 @@ interface Achado {
 
 ---
 
-## 4. Como testar
+## 4. O que o agente ignora
 
-### 4.1 Testes automatizados (Vitest)
+Por design, o agente **não analisa**:
+- `node_modules/`, `dist/`, `out/` — dependências e artefatos de build
+- `*.test.{js,ts,jsx,tsx}` e `*.spec.*` — arquivos de teste contêm padrões perigosos intencionais (chaves fake em assertions, eval em testes de segurança, etc.) que gerariam falsos positivos
+
+---
+
+## 5. Como testar
+
+### 5.1 Testes automatizados (Vitest)
 
 ```powershell
 npm run test --workspace=@flycheck/core
@@ -65,47 +74,55 @@ npm run test --workspace=@flycheck/core
 
 Esses testes rodam automaticamente no CI a cada Pull Request — se algum quebrar, o merge fica bloqueado.
 
-### 4.2 Validação manual (cenários realistas)
+### 5.2 Validação manual — cenários de referência
 
-Além dos testes automatizados, existe um script que roda o agente contra 14 arquivos de exemplo (código real, não mockado) e mostra visualmente se o agente acertou:
+Script que roda o agente contra 14 arquivos de exemplo (código real, não mockado) e mostra visualmente se acertou:
 
 ```powershell
 cd packages/core
 npm run validar-triagem
 ```
 
-Isso imprime uma tabela mostrando cada cenário, se era esperado positivo (deveria gerar achado) ou negativo (não deveria), e destaca em vermelho qualquer divergência (falso positivo ou falso negativo).
+Imprime tabela com ✓/✗ por cenário e destaca falsos positivos/negativos em vermelho. Os cenários ficam em `packages/core/cenarios-manuais/` — nomeados `categoria.positivo.js` / `categoria.negativo.js`. Para testar um caso novo, basta adicionar um arquivo seguindo essa convenção e rodar o script de novo.
 
-Os cenários ficam em `packages/core/cenarios-manuais/` — arquivos nomeados `categoria.positivo.js` / `categoria.negativo.js`. Pra testar um caso novo que você suspeita que o agente erraria, é só adicionar um arquivo novo nessa pasta seguindo essa convenção de nome e rodar o script de novo.
+**Resultado atual:** 8/8 cenários positivos detectados, 6/6 negativos sem falso positivo.
 
-**Resultado atual:** 8/8 cenários positivos detectados corretamente, 6/6 cenários negativos sem falso positivo.
+### 5.3 Validação manual — scan de qualquer projeto
 
-### 4.3 Limitação conhecida
+```powershell
+cd packages/core
+npm run validar-triagem -- --path "C:\caminho\para\qualquer\projeto"
+```
 
-A detecção de chave da Google/Gemini usa uma regra **customizada** (regex `AIzaSy[A-Za-z0-9_-]{33}`), não uma regra oficial mantida por um projeto — porque o ecossistema `secretlint` não tem regra dedicada pra esse formato ainda (diferente de OpenAI e Anthropic, que têm pacotes oficiais). Isso é uma limitação real, documentável no artigo (seção de Discussão/Limitações), não um bug do FlyCheck.
+Exibe achados reais agrupados por arquivo, com severidade, categoria, descrição e id. Útil para testar o agente contra código real fora dos cenários de referência.
+
+### 5.4 Limitação conhecida
+
+A detecção de chave da Google/Gemini usa uma regra **customizada** (regex `AIzaSy[A-Za-z0-9_-]{33}`), não uma regra oficial mantida pelo ecossistema `secretlint` — diferente de OpenAI e Anthropic, que têm pacotes oficiais (`secretlint-rule-openai` e `secretlint-rule-anthropic`). Isso é uma limitação documentável no artigo (seção de Discussão/Limitações), não um bug do FlyCheck.
 
 ---
 
-## 5. Como isso se integra ao resto do pipeline
+## 6. Como isso se integra ao resto do pipeline
 
-### 5.1 Fluxo completo (visão geral)
+### 6.1 Fluxo completo (visão geral)
 
+```
 Comando disparado na extensão
 ↓
-scanWorkspace(rootPath) ← você está aqui (Agente de Triagem)
+scanWorkspace(rootPath)  ← você está aqui (Agente de Triagem)
 ↓
-Achado[] (só achados determinísticos, origem: "triagem")
+Achado[]  (achados determinísticos, origem: "triagem")
 ↓
-Agente de Análise Contextual (recebe o código + os achados da Triagem como contexto)
+Agente de Análise Contextual  (recebe código + achados da Triagem como contexto)
 ↓
-Achado[] (achados adicionais, origem: "analise", mais os da Triagem)
+Achado[]  (achados adicionais, origem: "analise")
 ↓
-Agente de Feedback Educativo (transforma cada achado técnico em explicação didática)
+Agente de Feedback Educativo  (transforma achado técnico em explicação didática)
 ↓
-Extensão VSCode (badge no Explorer, mosca no bloco, balão de explicação)
+Extensão VSCode  (badge no Explorer, mosca no bloco, balão de explicação)
+```
 
-
-### 5.2 Quem chama a Triagem
+### 6.2 Quem chama a Triagem
 
 A extensão VSCode (`packages/extension`) vai chamar `scanWorkspace` assim:
 
@@ -119,22 +136,15 @@ if (rootPath) {
 }
 ```
 
-Importante: a extensão só precisa saber o **caminho do workspace**. Ela não sabe nada de como a Triagem funciona por dentro — é isso que garante a fronteira de arquitetura (core não depende de vscode, extension não reimplementa lógica de análise).
+A extensão só precisa saber o **caminho do workspace**. A fronteira de arquitetura garante que `core` não depende de `vscode` e `extension` não reimplementa lógica de análise.
 
-### 5.3 Por que a Análise Contextual precisa do resultado da Triagem
+### 6.3 Por que a Análise Contextual precisa do resultado da Triagem
 
-Quando o próximo agente (Análise Contextual, que usa LLM) for implementado, ele vai receber o código-fonte **junto com** a lista de achados que a Triagem já encontrou. Isso evita que o LLM "redescubra" um problema que já é certeza (economiza tokens e reduz achados duplicados/inconsistentes entre os dois agentes).
+O próximo agente recebe o código-fonte **junto com** os achados que a Triagem já encontrou. Isso evita que o LLM "redescubra" problemas que já são certeza — economiza tokens e evita achados duplicados entre os dois agentes.
 
-### 5.4 O que ainda falta pra essa integração funcionar de ponta a ponta
+### 6.4 O que ainda falta para a integração funcionar de ponta a ponta
 
-- Agente de Análise Contextual (ainda não implementado)
-- Agente de Feedback Educativo (ainda não implementado)
-- Comando na extensão que dispara o pipeline (ainda não implementado — é a próxima sprint, junto com Antonio/Davi revezando pro dev geral)
+- Agente de Análise Contextual (não implementado)
+- Agente de Feedback Educativo (não implementado)
+- Comando na extensão que dispara o pipeline (não implementado)
 
----
-
-## 6. Débito técnico conhecido (não bloqueante)
-
-- `eslint-config-prettier` e `eslint-plugin-import` instalados mas não usados ainda
-- `lint-staged` usa padrão `*.ts` em vez de `**/*.ts` (funciona na prática, mas o padrão é ambíguo de ler)
-- 5 vulnerabilidades reportadas pelo `npm audit`, todas em dependências de desenvolvimento (eslint/vitest), sem impacto no produto final

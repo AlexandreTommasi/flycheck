@@ -1,6 +1,8 @@
 const js = require("@eslint/js");
 const tsParser = require("@typescript-eslint/parser");
 const tsPlugin = require("@typescript-eslint/eslint-plugin");
+const importPlugin = require("eslint-plugin-import");
+const prettierConfig = require("eslint-config-prettier");
 
 /** @type {import("eslint").Linter.Config[]} */
 module.exports = [
@@ -15,12 +17,14 @@ module.exports = [
     },
     plugins: {
       "@typescript-eslint": tsPlugin,
+      import: importPlugin,
     },
     rules: {
       "no-unused-vars": "off",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "@typescript-eslint/no-explicit-any": "warn",
       "no-console": ["warn", { allow: ["warn", "error"] }],
+      "import/no-duplicates": "error",
     },
   },
   {
@@ -56,4 +60,6 @@ module.exports = [
       ],
     },
   },
+  // Desativa regras de formatação que conflitam com o Prettier (sempre por último)
+  prettierConfig,
 ];
