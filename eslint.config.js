@@ -6,6 +6,9 @@ const tsPlugin = require("@typescript-eslint/eslint-plugin");
 module.exports = [
   js.configs.recommended,
   {
+    ignores: ["**/dist/**", "**/out/**", "**/node_modules/**"],
+  },
+  {
     files: ["**/*.ts"],
     languageOptions: {
       parser: tsParser,
@@ -14,7 +17,8 @@ module.exports = [
       "@typescript-eslint": tsPlugin,
     },
     rules: {
-      "@typescript-eslint/no-unused-vars": "error",
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "@typescript-eslint/no-explicit-any": "warn",
       "no-console": ["warn", { allow: ["warn", "error"] }],
     },
