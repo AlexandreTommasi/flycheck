@@ -1,6 +1,7 @@
 import path from "path";
 import { readdirSync } from "fs";
 import { scanWorkspace } from "../src/triagem";
+import type { Achado } from "../src/types";
 
 // ── Cores ANSI ──────────────────────────────────────────────────────────────
 const C = {
@@ -17,7 +18,81 @@ function cor(texto: string, ...estilos: string[]): string {
   return estilos.join("") + texto + C.reset;
 }
 
-// ── Classificação de cenário pelo nome do arquivo ────────────────────────────
+// ── Parse de argumentos ──────────────────────────────────────────────────────
+function parseArgs(): { pathArg: string | null } {
+  const args = process.argv.slice(2);
+  const idx = args.indexOf("--path");
+  if (idx !== -1 && args[idx + 1]) {
+    return { pathArg: path.resolve(args[idx + 1]!) };
+  }
+  return { pathArg: null };
+}
+
+// ── Modo SCAN LIVRE: qualquer pasta ─────────────────────────────────────────
+async function modoScanLivre(alvo: string) {
+  console.log(
+    cor("\n╔══════════════════════════════════════════════════════════╗", C.cyan, C.bold)
+  );
+  console.log(cor("  FlyCheck — Agente de Triagem (scan livre)", C.cyan, C.bold));
+  console.log(
+    cor("╚══════════════════════════════════════════════════════════╝\n", C.cyan, C.bold)
+  );
+  console.log(cor(`Pasta: ${alvo}\n`, C.gray));
+
+  const achados = await scanWorkspace(alvo);
+
+  if (achados.length === 0) {
+    console.log(cor("  Nenhum achado encontrado. Código limpo!\n", C.green, C.bold));
+    return;
+  }
+
+  // Agrupa por arquivo
+  const porArquivo = new Map<string, Achado[]>();
+  for (const a of achados) {
+    if (!porArquivo.has(a.arquivo)) porArquivo.set(a.arquivo, []);
+    porArquivo.get(a.arquivo)!.push(a);
+  }
+
+  // Exibe por arquivo
+  for (const [arquivo, lista] of porArquivo) {
+    const relativo = path.relative(alvo, arquivo);
+    console.log(cor(`\n📄 ${relativo}`, C.bold));
+    console.log("─".repeat(Math.min(relativo.length + 4, 80)));
+
+    for (const a of lista) {
+      const sevColor =
+        a.severidade === "critico" ? C.red : a.severidade === "importante" ? C.yellow : C.cyan;
+
+      console.log(
+        `  ${cor(`[${a.severidade}]`, sevColor, C.bold).padEnd(28)} ` +
+          cor(`linha ${a.linhaInicio}`, C.gray)
+      );
+      console.log(`  ${cor("categoria:", C.gray)} ${a.categoria}`);
+      console.log(`  ${cor("descrição:", C.gray)} ${a.descricaoTecnica}`);
+      console.log(`  ${cor("id:", C.gray)} ${a.id}`);
+      console.log();
+    }
+  }
+
+  // Resumo por categoria
+  const porCategoria = new Map<string, number>();
+  for (const a of achados) {
+    porCategoria.set(a.categoria, (porCategoria.get(a.categoria) ?? 0) + 1);
+  }
+
+  console.log(cor("══════════════════════════════════════════════════════════", C.bold));
+  console.log(cor("  RESUMO", C.bold));
+  console.log(cor("══════════════════════════════════════════════════════════\n", C.bold));
+  console.log(`  Total de achados : ${cor(String(achados.length), C.yellow, C.bold)}`);
+  console.log(`  Arquivos afetados: ${cor(String(porArquivo.size), C.yellow)}\n`);
+  console.log(cor("  Por categoria:", C.bold));
+  for (const [cat, qtd] of [...porCategoria].sort((a, b) => b[1] - a[1])) {
+    console.log(`    ${cor(String(qtd).padStart(3), C.yellow)}  ${cat}`);
+  }
+  console.log();
+}
+
+// ── Modo CENÁRIOS: validação contra os fixtures ──────────────────────────────
 type TipoCenario = "positivo" | "negativo" | "limpo";
 
 function classificar(nome: string): TipoCenario {
@@ -26,7 +101,6 @@ function classificar(nome: string): TipoCenario {
   return "limpo";
 }
 
-// ── Detecção de provedores BYOK ──────────────────────────────────────────────
 const PROVEDORES_BYOK = ["secret-openai", "secret-anthropic", "secret-google"];
 
 function ehProvedor(nome: string): string | null {
@@ -36,10 +110,7 @@ function ehProvedor(nome: string): string | null {
   return null;
 }
 
-// ── Main ─────────────────────────────────────────────────────────────────────
-async function main() {
-  const cenariosDir = path.resolve(__dirname, "..", "cenarios-manuais");
-
+async function modoCenarios(cenariosDir: string) {
   console.log(
     cor("\n╔══════════════════════════════════════════════════════════╗", C.cyan, C.bold)
   );
@@ -49,23 +120,19 @@ async function main() {
   );
   console.log(cor(`Pasta: ${cenariosDir}\n`, C.gray));
 
-  // Roda scanWorkspace uma vez sobre a pasta inteira
   const todosAchados = await scanWorkspace(cenariosDir);
 
-  // Agrupa achados por arquivo
-  const achadosPorArquivo = new Map<string, typeof todosAchados>();
+  const achadosPorArquivo = new Map<string, Achado[]>();
   for (const achado of todosAchados) {
     const nome = path.basename(achado.arquivo);
     if (!achadosPorArquivo.has(nome)) achadosPorArquivo.set(nome, []);
     achadosPorArquivo.get(nome)!.push(achado);
   }
 
-  // Lista todos os arquivos da pasta para incluir cenários com 0 achados
   const arquivos = readdirSync(cenariosDir)
     .filter((f) => f.endsWith(".js") || f.endsWith(".ts"))
     .sort();
 
-  // ── Tabela de resultados ───────────────────────────────────────────────────
   console.log(cor("RESULTADOS POR CENÁRIO", C.bold));
   console.log("─".repeat(80));
 
@@ -85,7 +152,6 @@ async function main() {
     categorias: string[];
     ok: boolean;
   };
-
   const resultados: Resultado[] = [];
   const resultadosByok: Resultado[] = [];
 
@@ -94,16 +160,11 @@ async function main() {
     const achados = achadosPorArquivo.get(arquivo) ?? [];
     const qtd = achados.length;
     const categorias = [...new Set(achados.map((a) => a.categoria))];
-
-    const deveGerarAchado = tipo === "positivo";
-    const ok = deveGerarAchado ? qtd > 0 : qtd === 0;
-
+    const ok = tipo === "positivo" ? qtd > 0 : qtd === 0;
     const res: Resultado = { nome: arquivo, tipo, qtd, categorias, ok };
     resultados.push(res);
-
     if (ehProvedor(arquivo)) resultadosByok.push(res);
 
-    // Linha da tabela
     const statusLabel = ok
       ? cor("✓ OK", C.green)
       : tipo === "positivo"
@@ -121,20 +182,16 @@ async function main() {
     const catLabel = categorias.length > 0 ? categorias.join(", ") : cor("—", C.gray);
 
     console.log(arquivo.padEnd(42) + tipoLabel.padEnd(18) + qtdLabel.padEnd(17) + catLabel);
-
-    // Detalhe dos achados (linha por linha, indentado)
     if (achados.length > 0) {
       for (const a of achados) {
         console.log(cor(`  → linha ${a.linhaInicio}: ${a.descricaoTecnica.slice(0, 70)}`, C.gray));
       }
     }
-
     console.log(" ".repeat(42 + 10 + 9) + statusLabel);
   }
 
   console.log("─".repeat(80));
 
-  // ── Bloco especial: Provedores BYOK ───────────────────────────────────────
   console.log(cor("\n══════════════════════════════════════════════════════════", C.cyan));
   console.log(cor("  COBERTURA DE PROVEDORES BYOK (secretlint)", C.cyan, C.bold));
   console.log(cor("══════════════════════════════════════════════════════════\n", C.cyan));
@@ -157,23 +214,18 @@ async function main() {
         `  ${cor("✓", C.green)} ${label} — ${res.qtd} achado(s) detectado(s) pelo secretlint`
       );
     } else {
-      console.log(
-        `  ${cor("✗", C.red, C.bold)} ${label} — ${cor("NÃO detectado (falso negativo — secretlint não reconhece este formato)", C.red)}`
-      );
+      console.log(`  ${cor("✗", C.red, C.bold)} ${label} — ${cor("NÃO detectado", C.red)}`);
     }
   }
 
-  // ── Resumo final ──────────────────────────────────────────────────────────
   console.log(cor("\n══════════════════════════════════════════════════════════", C.bold));
   console.log(cor("  RESUMO FINAL", C.bold));
   console.log(cor("══════════════════════════════════════════════════════════\n", C.bold));
 
   const positivos = resultados.filter((r) => r.tipo === "positivo");
-  const negativos = resultados.filter((r) => r.tipo === "negativo" || r.tipo === "limpo");
-
+  const negativos = resultados.filter((r) => r.tipo !== "positivo");
   const positivosOk = positivos.filter((r) => r.ok).length;
   const negativosOk = negativos.filter((r) => r.ok).length;
-
   const falsosNegativos = positivos.filter((r) => !r.ok);
   const falsoPositivos = negativos.filter((r) => !r.ok);
 
@@ -194,26 +246,27 @@ async function main() {
     );
   } else {
     if (falsosNegativos.length > 0) {
-      console.log(
-        cor(
-          `\n  FALSOS NEGATIVOS (agente não detectou padrão que deveria detectar):`,
-          C.red,
-          C.bold
-        )
-      );
-      for (const r of falsosNegativos) {
-        console.log(cor(`    • ${r.nome}`, C.red));
-      }
+      console.log(cor(`\n  FALSOS NEGATIVOS:`, C.red, C.bold));
+      for (const r of falsosNegativos) console.log(cor(`    • ${r.nome}`, C.red));
     }
     if (falsoPositivos.length > 0) {
-      console.log(
-        cor(`\n  FALSOS POSITIVOS (agente detectou padrão em código seguro):`, C.red, C.bold)
-      );
-      for (const r of falsoPositivos) {
+      console.log(cor(`\n  FALSOS POSITIVOS:`, C.red, C.bold));
+      for (const r of falsoPositivos)
         console.log(cor(`    • ${r.nome} (${r.qtd} achado(s): ${r.categorias.join(", ")})`, C.red));
-      }
     }
     console.log();
+  }
+}
+
+// ── Entry point ──────────────────────────────────────────────────────────────
+async function main() {
+  const { pathArg } = parseArgs();
+
+  if (pathArg) {
+    await modoScanLivre(pathArg);
+  } else {
+    const cenariosDir = path.resolve(__dirname, "..", "cenarios-manuais");
+    await modoCenarios(cenariosDir);
   }
 }
 
