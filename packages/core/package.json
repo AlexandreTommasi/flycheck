@@ -8,7 +8,16 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@types/babel__traverse": "^7.28.0",
     "@types/node": "^26.4.1",
     "vitest": "^2.1.0"
+  },
+  "dependencies": {
+    "@babel/parser": "^8.0.4",
+    "@babel/traverse": "^8.0.4",
+    "@babel/types": "^8.0.4",
+    "@secretlint/node": "^13.0.5",
+    "@secretlint/secretlint-rule-preset-recommend": "^13.0.5",
+    "fast-glob": "^3.3.3"
   }
 }
