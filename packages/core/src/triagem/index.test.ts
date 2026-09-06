@@ -165,7 +165,6 @@ describe("tls-desabilitado", () => {
 
 describe("detectarSegredos", () => {
   it("detecta token Slack exposto no código", async () => {
-    // xoxb- é o formato de Bot Token do Slack, detectado pelo secretlint
     const arquivo = escreverArquivo(
       "token.ts",
       `const SLACK_TOKEN = "xoxb-123456789012-123456789012-AbCdEfGhIjKlMnOpQrStUvWx";`
@@ -175,6 +174,42 @@ describe("detectarSegredos", () => {
     expect(achados[0]!.categoria).toBe("secret-exposto");
     expect(achados[0]!.origem).toBe("triagem");
     expect(achados[0]!.id.length).toBeGreaterThan(0);
+    expect(achados[0]!.severidade).toBe("critico");
+  });
+
+  it("detecta chave OpenAI hardcoded (sk-<20chars>T3BlbkFJ<20chars>)", async () => {
+    const arquivo = escreverArquivo(
+      "openai-token.ts",
+      `const OPENAI_API_KEY = "sk-abcdefghijklmnopqrstT3BlbkFJabcdefghijklmnopqrst";`
+    );
+    const achados = await detectarSegredos(arquivo);
+    expect(achados.length).toBeGreaterThan(0);
+    expect(achados[0]!.categoria).toBe("secret-exposto");
+    expect(achados[0]!.origem).toBe("triagem");
+    expect(achados[0]!.severidade).toBe("critico");
+  });
+
+  it("detecta chave Anthropic hardcoded (sk-ant-api03-<90+chars>AA)", async () => {
+    const arquivo = escreverArquivo(
+      "anthropic-token.ts",
+      `const KEY = "sk-ant-api03-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdefghijklmnopqrstuvwxyzabAA";`
+    );
+    const achados = await detectarSegredos(arquivo);
+    expect(achados.length).toBeGreaterThan(0);
+    expect(achados[0]!.categoria).toBe("secret-exposto");
+    expect(achados[0]!.origem).toBe("triagem");
+    expect(achados[0]!.severidade).toBe("critico");
+  });
+
+  it("detecta chave Google/Gemini hardcoded (AIzaSy<33chars>)", async () => {
+    const arquivo = escreverArquivo(
+      "google-token.ts",
+      `const GOOGLE_API_KEY = "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567";`
+    );
+    const achados = await detectarSegredos(arquivo);
+    expect(achados.length).toBeGreaterThan(0);
+    expect(achados[0]!.categoria).toBe("secret-exposto");
+    expect(achados[0]!.origem).toBe("triagem");
     expect(achados[0]!.severidade).toBe("critico");
   });
 

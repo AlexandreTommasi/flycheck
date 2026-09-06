@@ -18,7 +18,22 @@ function getEngine() {
   if (!enginePromise) {
     enginePromise = createEngine({
       configFileJSON: {
-        rules: [{ id: "@secretlint/secretlint-rule-preset-recommend" }],
+        rules: [
+          // O preset já inclui openai e anthropic como sub-regras (não duplicar)
+          { id: "@secretlint/secretlint-rule-preset-recommend" },
+          // Google/Gemini API key (AIzaSy + 33 chars): sem regra oficial no secretlint
+          {
+            id: "@secretlint/secretlint-rule-pattern",
+            options: {
+              patterns: [
+                {
+                  name: "Google API Key",
+                  patterns: ["/AIzaSy[A-Za-z0-9_-]{33}/"],
+                },
+              ],
+            },
+          },
+        ],
       },
       formatter: "json",
       color: false,
