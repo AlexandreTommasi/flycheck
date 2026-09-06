@@ -55,13 +55,37 @@ Toda saída de agente de análise usa essa estrutura (ajustar em types.ts
 conforme necessário, mas manter os agentes consistentes entre si):
 
 interface Achado {
+  id: string;           // sha256(arquivo + linhaInicio + categoria)[0:12]
   arquivo: string;
   linhaInicio: number;
   linhaFim: number;
   severidade: "critico" | "importante" | "sugestao";
-  categoria: string;
+  categoria: string;    // texto livre — ver nota abaixo
+  origem: "triagem" | "analise" | "feedback";
   descricaoTecnica: string;
 }
+
+O campo "categoria" serve para agrupamento e exibição na UI. A descrição
+detalhada do problema sempre vai em "descricaoTecnica", independente do
+valor de categoria.
+
+O design intencional é: categoria é string (texto livre) na interface Achado
+porque agentes baseados em LLM (Análise Contextual, Feedback Educativo)
+categorizam livremente — problemas detectados por LLM não cabem em um enum
+fixo. Já o Agente de Triagem, por ser determinístico (AST/regex), usa apenas
+um conjunto fechado de categorias, declarado como CategoriaTriagem em types.ts:
+
+type CategoriaTriagem =
+  | "secret-exposto"
+  | "eval-perigoso"
+  | "sql-injection"
+  | "innerhtml-nao-sanitizado"
+  | "tls-desabilitado";
+
+O módulo triagem/ usa CategoriaTriagem internamente para tipar suas funções
+(garantindo que só produza essas 5 categorias conhecidas). Ao construir o
+objeto Achado final, o valor é atribuído normalmente a categoria: string,
+pois CategoriaTriagem é um subconjunto válido de string.
 
 ## Status atual
 
