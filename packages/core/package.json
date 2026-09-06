@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@flycheck/core",
   "version": "0.0.1",
   "description": "Pipeline de agentes: triagem, análise contextual e feedback educativo",
