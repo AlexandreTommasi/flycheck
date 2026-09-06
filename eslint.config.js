@@ -24,6 +24,21 @@ module.exports = [
     },
   },
   {
+    // Scripts CLI: ambiente Node.js completo, console liberado
+    files: ["packages/*/scripts/**/*.ts"],
+    languageOptions: {
+      globals: {
+        console: "readonly",
+        process: "readonly",
+        __dirname: "readonly",
+        __filename: "readonly",
+      },
+    },
+    rules: {
+      "no-console": "off",
+    },
+  },
+  {
     // Fronteira de arquitetura: core nao pode importar APIs do VSCode
     files: ["packages/core/**/*.ts"],
     rules: {
