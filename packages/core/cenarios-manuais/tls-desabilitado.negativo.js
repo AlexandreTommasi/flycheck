@@ -15,7 +15,9 @@ function buscarDadosInternos(endpoint) {
 
     const req = https.get(opcoes, (res) => {
       let dados = "";
-      res.on("data", (chunk) => { dados += chunk; });
+      res.on("data", (chunk) => {
+        dados += chunk;
+      });
       res.on("end", () => resolve(JSON.parse(dados)));
     });
 

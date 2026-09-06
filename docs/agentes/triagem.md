@@ -18,21 +18,21 @@ Primeiro agente do pipeline do FlyCheck. Varre o workspace inteiro e detecta pro
 
 Detectados via [secretlint](https://github.com/secretlint/secretlint) com o preset recomendado mais regras explícitas para os 3 provedores BYOK do FlyCheck:
 
-| Provedor | Formato detectado | Regra |
-|---|---|---|
-| OpenAI | `sk-<20chars>T3BlbkFJ<20chars>` | `@secretlint/secretlint-rule-openai` (via preset) |
-| Anthropic | `sk-ant-api0X-<90+chars>AA` | `@secretlint/secretlint-rule-anthropic` (via preset) |
-| Google/Gemini | `AIzaSy<33chars>` | `@secretlint/secretlint-rule-pattern` (regex customizado) |
-| Slack, GitHub, AWS e outros | vários formatos | preset recomendado |
+| Provedor                    | Formato detectado               | Regra                                                     |
+| --------------------------- | ------------------------------- | --------------------------------------------------------- |
+| OpenAI                      | `sk-<20chars>T3BlbkFJ<20chars>` | `@secretlint/secretlint-rule-openai` (via preset)         |
+| Anthropic                   | `sk-ant-api0X-<90+chars>AA`     | `@secretlint/secretlint-rule-anthropic` (via preset)      |
+| Google/Gemini               | `AIzaSy<33chars>`               | `@secretlint/secretlint-rule-pattern` (regex customizado) |
+| Slack, GitHub, AWS e outros | vários formatos                 | preset recomendado                                        |
 
 ### Padrões de código perigosos (via AST com Babel)
 
-| Categoria | Severidade | O que detecta |
-|---|---|---|
-| `eval-perigoso` | crítico | `eval(expr)` e `new Function(expr)` com argumento não-literal |
-| `sql-injection` | crítico | `.query()`, `.execute()`, `.run()` com concatenação de string ou template literal dinâmico |
-| `innerhtml-nao-sanitizado` | importante | `element.innerHTML = expr` com valor não-literal; `dangerouslySetInnerHTML` em JSX |
-| `tls-desabilitado` | importante | `{ rejectUnauthorized: false }` em opções de requisição HTTPS |
+| Categoria                  | Severidade | O que detecta                                                                              |
+| -------------------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `eval-perigoso`            | crítico    | `eval(expr)` e `new Function(expr)` com argumento não-literal                              |
+| `sql-injection`            | crítico    | `.query()`, `.execute()`, `.run()` com concatenação de string ou template literal dinâmico |
+| `innerhtml-nao-sanitizado` | importante | `element.innerHTML = expr` com valor não-literal; `dangerouslySetInnerHTML` em JSX         |
+| `tls-desabilitado`         | importante | `{ rejectUnauthorized: false }` em opções de requisição HTTPS                              |
 
 ---
 
@@ -48,13 +48,13 @@ Detectados via [secretlint](https://github.com/secretlint/secretlint) com o pres
 
 ```typescript
 interface Achado {
-  id: string;              // sha256(arquivo + linhaInicio + categoria)[0:12]
-  arquivo: string;         // caminho absoluto
+  id: string; // sha256(arquivo + linhaInicio + categoria)[0:12]
+  arquivo: string; // caminho absoluto
   linhaInicio: number;
   linhaFim: number;
   severidade: "critico" | "importante" | "sugestao";
-  categoria: string;       // valor de CategoriaTriagem
-  origem: "triagem";       // sempre "triagem" para achados deste agente
+  categoria: string; // valor de CategoriaTriagem
+  origem: "triagem"; // sempre "triagem" para achados deste agente
   descricaoTecnica: string;
 }
 ```
@@ -63,15 +63,15 @@ interface Achado {
 
 ## Dependências
 
-| Pacote | Uso |
-|---|---|
-| `fast-glob` | Descoberta de arquivos no workspace |
-| `@secretlint/node` | Engine de detecção de segredos |
+| Pacote                                         | Uso                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------ |
+| `fast-glob`                                    | Descoberta de arquivos no workspace                                |
+| `@secretlint/node`                             | Engine de detecção de segredos                                     |
 | `@secretlint/secretlint-rule-preset-recommend` | Preset com regras para OpenAI, Anthropic, Slack, GitHub, AWS, etc. |
-| `@secretlint/secretlint-rule-pattern` | Regex customizado para Google/Gemini API key |
-| `@babel/parser` | Parse do código-fonte em AST |
-| `@babel/traverse` | Navegação na AST para detecção de padrões |
-| `@babel/types` | Helpers para verificar tipos de nó na AST |
+| `@secretlint/secretlint-rule-pattern`          | Regex customizado para Google/Gemini API key                       |
+| `@babel/parser`                                | Parse do código-fonte em AST                                       |
+| `@babel/traverse`                              | Navegação na AST para detecção de padrões                          |
+| `@babel/types`                                 | Helpers para verificar tipos de nó na AST                          |
 
 ---
 

@@ -9,6 +9,7 @@
 O Agente de Triagem é a camada **determinística** do pipeline: não usa LLM, não tem custo de API, e roda instantaneamente. Ele existe pra pegar tudo que dá pra detectar com certeza via padrão de código, antes de gastar uma chamada de IA em algo óbvio.
 
 Ele faz duas coisas:
+
 1. **Detecta segredos expostos** (chaves de API, tokens) via `secretlint`
 2. **Detecta padrões de código perigosos** (eval, SQL injection, innerHTML não sanitizado, TLS desabilitado) via análise de AST (Babel)
 
@@ -34,18 +35,19 @@ Cada achado segue o tipo `Achado`, definido em `packages/core/src/types.ts`:
 
 ```typescript
 interface Achado {
-  id: string;              // sha256(arquivo + linhaInicio + categoria)[0:12]
+  id: string; // sha256(arquivo + linhaInicio + categoria)[0:12]
   arquivo: string;
   linhaInicio: number;
-  linhaFim: number;        // cobre o bloco/statement inteiro, não só a linha do token
+  linhaFim: number; // cobre o bloco/statement inteiro, não só a linha do token
   severidade: "critico" | "importante" | "sugestao";
-  categoria: string;       // sempre um valor de CategoriaTriagem quando origem = "triagem"
+  categoria: string; // sempre um valor de CategoriaTriagem quando origem = "triagem"
   origem: "triagem" | "analise" | "feedback";
   descricaoTecnica: string;
 }
 ```
 
 **Categorias que a Triagem usa** (`CategoriaTriagem`, também em `types.ts`):
+
 - `secret-exposto` (severidade: crítico)
 - `eval-perigoso` (crítico)
 - `sql-injection` (crítico)
@@ -57,6 +59,7 @@ interface Achado {
 ## 4. O que o agente ignora
 
 Por design, o agente **não analisa**:
+
 - `node_modules/`, `dist/`, `out/` — dependências e artefatos de build
 - `*.test.{js,ts,jsx,tsx}` e `*.spec.*` — arquivos de teste contêm padrões perigosos intencionais (chaves fake em assertions, eval em testes de segurança, etc.) que gerariam falsos positivos
 
@@ -147,4 +150,3 @@ O próximo agente recebe o código-fonte **junto com** os achados que a Triagem 
 - Agente de Análise Contextual (não implementado)
 - Agente de Feedback Educativo (não implementado)
 - Comando na extensão que dispara o pipeline (não implementado)
-

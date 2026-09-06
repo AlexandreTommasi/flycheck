@@ -12,9 +12,12 @@ function parsearDados(entrada) {
 function calcularExpressao(a, b, operador) {
   // Lógica explícita sem eval
   switch (operador) {
-    case "+": return a + b;
-    case "-": return a - b;
-    case "*": return a * b;
+    case "+":
+      return a + b;
+    case "-":
+      return a - b;
+    case "*":
+      return a * b;
     case "/":
       if (b === 0) throw new Error("Divisão por zero");
       return a / b;

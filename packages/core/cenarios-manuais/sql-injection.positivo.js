@@ -6,9 +6,7 @@ const pool = new Pool();
 
 async function buscarUsuarioPorNome(nomeUsuario) {
   // Concatenação direta de input do usuário — vulnerável a SQL injection
-  const resultado = await pool.query(
-    "SELECT * FROM usuarios WHERE nome = '" + nomeUsuario + "'"
-  );
+  const resultado = await pool.query("SELECT * FROM usuarios WHERE nome = '" + nomeUsuario + "'");
   return resultado.rows;
 }
 

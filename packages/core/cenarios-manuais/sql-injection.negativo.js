@@ -6,10 +6,7 @@ const pool = new Pool();
 
 async function buscarUsuarioPorNome(nomeUsuario) {
   // Parâmetro separado — seguro contra SQL injection
-  const resultado = await pool.query(
-    "SELECT * FROM usuarios WHERE nome = $1",
-    [nomeUsuario]
-  );
+  const resultado = await pool.query("SELECT * FROM usuarios WHERE nome = $1", [nomeUsuario]);
   return resultado.rows;
 }
 

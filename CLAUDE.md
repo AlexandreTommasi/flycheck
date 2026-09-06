@@ -13,14 +13,15 @@ não estão claras aqui.
 ## Estrutura do monorepo
 
 packages/
-- core/          # lógica de análise: pipeline de agentes, providers de IA
+
+- core/ # lógica de análise: pipeline de agentes, providers de IA
   - src/
-    - triagem/       # Agente de Triagem (determinístico, sem LLM)
-    - analise/       # Agente de Análise Contextual (usa LLM)
-    - feedback/       # Agente de Feedback Educativo (usa LLM)
-    - providers/      # adaptadores para OpenAI, Anthropic, Google (BYOK)
-    - types.ts        # tipos compartilhados (Achado, Severidade, etc.)
-- extension/      # extensão VSCode: sidebar, badges, decorations, webview
+    - triagem/ # Agente de Triagem (determinístico, sem LLM)
+    - analise/ # Agente de Análise Contextual (usa LLM)
+    - feedback/ # Agente de Feedback Educativo (usa LLM)
+    - providers/ # adaptadores para OpenAI, Anthropic, Google (BYOK)
+    - types.ts # tipos compartilhados (Achado, Severidade, etc.)
+- extension/ # extensão VSCode: sidebar, badges, decorations, webview
 
 packages/core NÃO depende de nenhuma API do VSCode — precisa ser testável
 isoladamente, fora do editor. Só packages/extension importa core e usa
@@ -55,14 +56,14 @@ Toda saída de agente de análise usa essa estrutura (ajustar em types.ts
 conforme necessário, mas manter os agentes consistentes entre si):
 
 interface Achado {
-  id: string;           // sha256(arquivo + linhaInicio + categoria)[0:12]
-  arquivo: string;
-  linhaInicio: number;
-  linhaFim: number;
-  severidade: "critico" | "importante" | "sugestao";
-  categoria: string;    // texto livre — ver nota abaixo
-  origem: "triagem" | "analise" | "feedback";
-  descricaoTecnica: string;
+id: string; // sha256(arquivo + linhaInicio + categoria)[0:12]
+arquivo: string;
+linhaInicio: number;
+linhaFim: number;
+severidade: "critico" | "importante" | "sugestao";
+categoria: string; // texto livre — ver nota abaixo
+origem: "triagem" | "analise" | "feedback";
+descricaoTecnica: string;
 }
 
 O campo "categoria" serve para agrupamento e exibição na UI. A descrição
@@ -76,11 +77,11 @@ fixo. Já o Agente de Triagem, por ser determinístico (AST/regex), usa apenas
 um conjunto fechado de categorias, declarado como CategoriaTriagem em types.ts:
 
 type CategoriaTriagem =
-  | "secret-exposto"
-  | "eval-perigoso"
-  | "sql-injection"
-  | "innerhtml-nao-sanitizado"
-  | "tls-desabilitado";
+| "secret-exposto"
+| "eval-perigoso"
+| "sql-injection"
+| "innerhtml-nao-sanitizado"
+| "tls-desabilitado";
 
 O módulo triagem/ usa CategoriaTriagem internamente para tipar suas funções
 (garantindo que só produza essas 5 categorias conhecidas). Ao construir o
