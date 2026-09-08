@@ -1,4 +1,4 @@
-﻿# Dependências
+# Dependências
 node_modules/
 
 # Build
@@ -13,6 +13,10 @@ out/
 # Editor
 .vscode-test/
 *.log
+
+# Testes e cobertura
+coverage/
+*.lcov
 
 # Sistema
 .DS_Store

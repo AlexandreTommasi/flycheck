@@ -9,6 +9,9 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:core": "npm run test --workspace=@flycheck/core",
+    "test:core:watch": "npm run test:watch --workspace=@flycheck/core",
+    "test:core:coverage": "npm run test:coverage --workspace=@flycheck/core",
     "lint": "eslint packages/**/*.ts",
     "lint:fix": "eslint packages/**/*.ts --fix",
     "format": "prettier --write .",
