@@ -1,10 +1,16 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { detectarPadroesPerigosos } from "./padroesPerigosos";
-import { detectarSegredos } from "./secrets";
+import { detectarSegredos, getEngine } from "./secrets";
 import { scanWorkspace } from "./index";
+
+// Pre-aquece o engine do secretlint antes de qualquer teste do grupo de secrets,
+// evitando timeout por cold start na primeira chamada.
+beforeAll(async () => {
+  await getEngine();
+});
 
 let tempDir: string;
 

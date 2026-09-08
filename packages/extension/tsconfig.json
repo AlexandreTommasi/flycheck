@@ -3,6 +3,9 @@
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src"
+    // TODO: quando a integração real com @flycheck/core for implementada,
+    // adicionar "composite": true aqui e em packages/core/tsconfig.json,
+    // e incluir "references": [{ "path": "../core" }] para suporte a tsc --build.
   },
   "include": ["src/**/*"]
 }

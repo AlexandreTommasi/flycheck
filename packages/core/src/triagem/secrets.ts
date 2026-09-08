@@ -14,7 +14,7 @@ type SecretlintOutput = {
 
 let enginePromise: ReturnType<typeof createEngine> | null = null;
 
-function getEngine() {
+export function getEngine() {
   if (!enginePromise) {
     enginePromise = createEngine({
       configFileJSON: {
