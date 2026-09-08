@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Corpo da mosca -->
+  <ellipse cx="12" cy="13" rx="3.5" ry="5" />
+  <!-- Cabeça -->
+  <circle cx="12" cy="6" r="2.5" />
+  <!-- Olhos -->
+  <circle cx="10.8" cy="5.5" r="0.6" fill="currentColor" />
+  <circle cx="13.2" cy="5.5" r="0.6" fill="currentColor" />
+  <!-- Antenas -->
+  <path d="M10.5 4 C9.5 2.5 8 2 7 2.5" />
+  <path d="M13.5 4 C14.5 2.5 16 2 17 2.5" />
+  <!-- Asa esquerda -->
+  <path d="M9 11 C5 7 2 9 3 13 C3.8 16 7 15 9 14" />
+  <!-- Asa direita -->
+  <path d="M15 11 C19 7 22 9 21 13 C20.2 16 17 15 15 14" />
+  <!-- Pernas -->
+  <path d="M8.5 14 L6 16.5" />
+  <path d="M15.5 14 L18 16.5" />
+  <path d="M8.8 16.5 L7 19.5" />
+  <path d="M15.2 16.5 L17 19.5" />
+</svg>
