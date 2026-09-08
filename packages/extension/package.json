@@ -1,18 +1,72 @@
 {
   "name": "@flycheck/extension",
+  "displayName": "FlyCheck",
   "version": "0.0.1",
-  "description": "Extensão VSCode do FlyCheck",
-  "main": "./src/extension.js",
+  "publisher": "flycheck",
+  "description": "Extensão VSCode que analisa código gerado por IA e devolve feedback educativo através de um personagem",
+  "categories": [
+    "Linters",
+    "Programming Languages",
+    "Education"
+  ],
+  "main": "./dist/extension.js",
   "engines": {
     "vscode": "^1.85.0"
   },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "flycheck.scanWorkspace",
+        "title": "FlyCheck: Analisar Workspace",
+        "category": "FlyCheck"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "flycheck-view-container",
+          "title": "FlyCheck",
+          "icon": "assets/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "flycheck-view-container": [
+        {
+          "id": "flycheck.findingsView",
+          "name": "Achados da Análise"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "FlyCheck",
+      "properties": {
+        "flycheck.activeProvider": {
+          "type": "string",
+          "default": "gemini",
+          "enum": [
+            "gemini",
+            "openai",
+            "anthropic"
+          ],
+          "description": "Provedor de LLM para análise contextual e feedback educativo (BYOK)."
+        }
+      }
+    }
+  },
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "watch": "tsc -w",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@flycheck/core": "*"
   },
   "devDependencies": {
+    "@types/node": "^20.17.0",
     "@types/vscode": "^1.85.0"
   }
 }
