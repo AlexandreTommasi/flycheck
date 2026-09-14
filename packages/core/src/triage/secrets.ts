@@ -1,6 +1,6 @@
 import { createEngine } from "@secretlint/node";
 import { readFileSync } from "fs";
-import { Achado, CategoriaTriagem, gerarIdAchado } from "../types";
+import { Finding, TriageCategory, generateFindingId } from "../types";
 
 type SecretlintMessage = {
   message: string;
@@ -19,9 +19,9 @@ export function getEngine() {
     enginePromise = createEngine({
       configFileJSON: {
         rules: [
-          // O preset já inclui openai e anthropic como sub-regras (não duplicar)
+          // The preset already includes openai and anthropic as sub-rules (do not duplicate)
           { id: "@secretlint/secretlint-rule-preset-recommend" },
-          // Google/Gemini API key (AIzaSy + 33 chars): sem regra oficial no secretlint
+          // Google/Gemini API key (AIzaSy + 33 chars): no official secretlint rule
           {
             id: "@secretlint/secretlint-rule-pattern",
             options: {
@@ -42,33 +42,33 @@ export function getEngine() {
   return enginePromise;
 }
 
-const CATEGORIA: CategoriaTriagem = "secret-exposto";
+const CATEGORY: TriageCategory = "exposed-secret";
 
-export async function detectarSegredos(filePath: string): Promise<Achado[]> {
+export async function detectSecrets(filePath: string): Promise<Finding[]> {
   const content = readFileSync(filePath, "utf-8");
   const engine = await getEngine();
 
-  let resultado: { ok: boolean; output: string };
+  let result: { ok: boolean; output: string };
   try {
-    resultado = await engine.executeOnContent({ content, filePath });
+    result = await engine.executeOnContent({ content, filePath });
   } catch {
     return [];
   }
 
-  if (resultado.ok) return [];
+  if (result.ok) return [];
 
-  const parsed = JSON.parse(resultado.output) as SecretlintOutput[];
+  const parsed = JSON.parse(result.output) as SecretlintOutput[];
   const fileResult = parsed[0];
   if (!fileResult) return [];
 
-  return fileResult.messages.map((msg): Achado => ({
-    id: gerarIdAchado(filePath, msg.loc.start.line, CATEGORIA),
-    arquivo: filePath,
-    linhaInicio: msg.loc.start.line,
-    linhaFim: msg.loc.end.line,
-    severidade: "critico",
-    categoria: CATEGORIA,
-    origem: "triagem",
-    descricaoTecnica: msg.message,
+  return fileResult.messages.map((msg): Finding => ({
+    id: generateFindingId(filePath, msg.loc.start.line, CATEGORY),
+    file: filePath,
+    startLine: msg.loc.start.line,
+    endLine: msg.loc.end.line,
+    severity: "critical",
+    category: CATEGORY,
+    origin: "triage",
+    technicalDescription: msg.message,
   }));
 }

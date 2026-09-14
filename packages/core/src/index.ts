@@ -1,2 +1,4 @@
 export * from "./types";
-export * from "./triagem";
+export * from "./triage";
+export * from "./analysis";
+export * from "./providers";
