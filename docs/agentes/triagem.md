@@ -1,8 +1,8 @@
 # Agente de Triagem
 
 **Tipo:** Determinístico (sem LLM)
-**Pacote:** `packages/core/src/triagem/`
-**Ponto de entrada:** `scanWorkspace(rootPath: string): Promise<Achado[]>`
+**Pacote:** `packages/core/src/triage/`
+**Ponto de entrada:** `scanWorkspace(rootPath: string): Promise<Finding[]>`
 
 ---
 
@@ -14,7 +14,7 @@ Primeiro agente do pipeline do FlyCheck. Varre o workspace inteiro e detecta pro
 
 ## O que detecta
 
-### Segredos expostos (`secret-exposto`)
+### Segredos expostos (`exposed-secret`)
 
 Detectados via [secretlint](https://github.com/secretlint/secretlint) com o preset recomendado mais regras explícitas para os 3 provedores BYOK do FlyCheck:
 
@@ -27,12 +27,12 @@ Detectados via [secretlint](https://github.com/secretlint/secretlint) com o pres
 
 ### Padrões de código perigosos (via AST com Babel)
 
-| Categoria                  | Severidade | O que detecta                                                                              |
-| -------------------------- | ---------- | ------------------------------------------------------------------------------------------ |
-| `eval-perigoso`            | crítico    | `eval(expr)` e `new Function(expr)` com argumento não-literal                              |
-| `sql-injection`            | crítico    | `.query()`, `.execute()`, `.run()` com concatenação de string ou template literal dinâmico |
-| `innerhtml-nao-sanitizado` | importante | `element.innerHTML = expr` com valor não-literal; `dangerouslySetInnerHTML` em JSX         |
-| `tls-desabilitado`         | importante | `{ rejectUnauthorized: false }` em opções de requisição HTTPS                              |
+| Categoria         | Severidade | O que detecta                                                                              |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `dangerous-eval`  | critical   | `eval(expr)` e `new Function(expr)` com argumento não-literal                              |
+| `sql-injection`   | critical   | `.query()`, `.execute()`, `.run()` com concatenação de string ou template literal dinâmico |
+| `unsafe-innerHTML`| important  | `element.innerHTML = expr` com valor não-literal; `dangerouslySetInnerHTML` em JSX         |
+| `tls-disabled`    | important  | `{ rejectUnauthorized: false }` em opções de requisição HTTPS                              |
 
 ---
 
@@ -47,15 +47,15 @@ Detectados via [secretlint](https://github.com/secretlint/secretlint) com o pres
 ## Contrato de saída
 
 ```typescript
-interface Achado {
-  id: string; // sha256(arquivo + linhaInicio + categoria)[0:12]
-  arquivo: string; // caminho absoluto
-  linhaInicio: number;
-  linhaFim: number;
-  severidade: "critico" | "importante" | "sugestao";
-  categoria: string; // valor de CategoriaTriagem
-  origem: "triagem"; // sempre "triagem" para achados deste agente
-  descricaoTecnica: string;
+interface Finding {
+  id: string;         // sha256(file + startLine + category)[0:12]
+  file: string;       // caminho absoluto
+  startLine: number;
+  endLine: number;
+  severity: "critical" | "important" | "suggestion";
+  category: string;   // valor de TriageCategory
+  origin: "triage";   // sempre "triage" para achados deste agente
+  technicalDescription: string;
 }
 ```
 
@@ -82,13 +82,11 @@ interface Achado {
 npm run test --workspace=@flycheck/core
 
 # Validação visual contra os 14 cenários de referência
-cd packages/core && npm run validar-triagem
+cd packages/core && npm run validate-triage
 
 # Scan de qualquer projeto real
-cd packages/core && npm run validar-triagem -- --path "C:\caminho\para\projeto"
+cd packages/core && npm run validate-triage -- --path "C:\caminho\para\projeto"
 ```
-
-Para documentação completa de testes e integração, ver [`packages/core/src/triagem/README.md`](../../packages/core/src/triagem/README.md).
 
 ---
 
@@ -96,8 +94,8 @@ Para documentação completa de testes e integração, ver [`packages/core/src/t
 
 ```
 [Agente de Triagem]  →  [Agente de Análise Contextual]  →  [Agente de Feedback Educativo]
-  determinístico           usa LLM (1 chamada)                  usa LLM (1 chamada por achado)
-  sem custo de API         recebe achados da Triagem             gera explicação didática
+  determinístico           usa LLM (1 chamada/arquivo)        usa LLM (1 chamada por achado)
+  sem custo de API         recebe achados da Triagem           gera explicação didática
 ```
 
 O resultado da Triagem é passado como contexto para a Análise Contextual — o LLM recebe tanto o código quanto os achados já encontrados, evitando redescobrir o que já é certeza.

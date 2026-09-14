@@ -1,6 +1,6 @@
 import fg from "fast-glob";
 
-export async function encontrarArquivos(rootPath: string): Promise<string[]> {
+export async function findFiles(rootPath: string): Promise<string[]> {
   return fg(["**/*.{js,ts,jsx,tsx}"], {
     cwd: rootPath,
     ignore: [

@@ -1,0 +1,20 @@
+import { Finding } from "../types";
+import { findFiles } from "./files";
+import { detectDangerousPatterns } from "./dangerousPatterns";
+import { detectSecrets } from "./secrets";
+
+export async function scanWorkspace(rootPath: string): Promise<Finding[]> {
+  const files = await findFiles(rootPath);
+
+  const results = await Promise.all(
+    files.map(async (file) => {
+      const [secrets, patterns] = await Promise.all([
+        detectSecrets(file),
+        Promise.resolve(detectDangerousPatterns(file)),
+      ]);
+      return [...secrets, ...patterns];
+    })
+  );
+
+  return results.flat();
+}

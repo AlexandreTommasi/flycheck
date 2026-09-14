@@ -1,0 +1,156 @@
+# Agente de Análise Contextual
+
+**Tipo:** LLM (usa modelo de linguagem)
+**Pacote:** `packages/core/src/analysis/`
+**Ponto de entrada:** `analyzeProject(rootPath, triageFindings, provider): Promise<Finding[]>`
+
+---
+
+## Responsabilidade
+
+Segundo agente do pipeline FlyCheck. Recebe o código-fonte e os achados já
+detectados pelo Agente de Triagem e usa um LLM para encontrar problemas
+**sutis** que análise estática não consegue detectar sozinha.
+
+---
+
+## O que detecta
+
+- Lógica de negócio perigosa (fluxo sem autenticação, autorização faltando)
+- Falta de validação de entrada em funções que recebem dados externos
+- Edge cases não tratados (array vazio, divisão por zero, `undefined`, etc.)
+- Race conditions e problemas de concorrência
+- Tratamento incorreto de erros que silencia falhas importantes
+- Estados inconsistentes em variáveis ou objetos
+
+O agente **não repete** os achados da Triagem — o prompt inclui a lista
+deles explicitamente e instrui o modelo a ignorá-los.
+
+---
+
+## Interface pública
+
+```typescript
+// packages/core/src/analysis/index.ts
+export async function analyzeProject(
+  rootPath: string,
+  triageFindings: Finding[],
+  provider: AIProvider
+): Promise<Finding[]>
+```
+
+Retorna uma lista de `Finding` com `origin: "analysis"`. O campo `category`
+é texto livre em kebab-case (ex: `"missing-validation"`, `"dangerous-logic"`),
+pois o LLM categoriza livremente — diferente do Agente de Triagem que usa
+categorias fixas (`TriageCategory`).
+
+---
+
+## Sistema de providers (BYOK)
+
+O agente não acopla a nenhum provedor específico — recebe qualquer
+implementação de `AIProvider`:
+
+```typescript
+// packages/core/src/providers/types.ts
+interface AIProvider {
+  analyzeCode(code: string, triageFindings: Finding[], fileName: string): Promise<RawFinding[]>;
+}
+```
+
+| Provider            | Status              | Chave de ambiente    |
+| ------------------- | ------------------- | -------------------- |
+| `AnthropicProvider` | ✅ implementado     | `ANTHROPIC_API_KEY`  |
+| `OpenAIProvider`    | 🚧 placeholder      | `OPENAI_API_KEY`     |
+| `GoogleProvider`    | 🚧 placeholder      | `GOOGLE_API_KEY`     |
+
+```typescript
+import { getProvider } from "@flycheck/core";
+const provider = getProvider("anthropic"); // ou "openai" / "google"
+```
+
+---
+
+## Saída estruturada via tool use
+
+O `AnthropicProvider` usa *tool use* (function calling) da API da Anthropic
+com `tool_choice: { type: "any" }` para forçar a chamada à ferramenta
+`report_findings`. Isso garante que a resposta seja sempre JSON válido,
+independente do conteúdo do código analisado — sem necessidade de parsear
+texto livre.
+
+**Modelo atual:** `claude-haiku-4-5-20251001` (barato para desenvolvimento).
+Trocar por modelo mais capaz antes da entrega final — ver TODO em `anthropic.ts`.
+
+---
+
+## Contrato de saída
+
+```typescript
+interface Finding {
+  id: string;                    // sha256(file + startLine + category)[0:12]
+  file: string;                  // caminho absoluto do arquivo
+  startLine: number;
+  endLine: number;
+  severity: "critical" | "important" | "suggestion";
+  category: string;              // texto livre em kebab-case
+  origin: "analysis";            // sempre "analysis" para achados deste agente
+  technicalDescription: string;
+}
+```
+
+---
+
+## Como testar
+
+**Testes automatizados** (não fazem chamada real à API, rodam no CI):
+
+```bash
+npm run test:core
+```
+
+Os testes usam `FakeProvider` — implementação de `AIProvider` que retorna
+dados configuráveis sem chamar nenhuma API.
+
+**Teste manual** (chama a API real da Anthropic):
+
+```bash
+cd packages/core
+cp .env.example .env    # preencha ANTHROPIC_API_KEY
+npm run test-analysis-real
+```
+
+---
+
+## Integração no pipeline
+
+```typescript
+import { scanWorkspace } from "@flycheck/core"; // triage
+import { analyzeProject, getProvider } from "@flycheck/core"; // analysis + providers
+
+const triageFindings = await scanWorkspace(rootPath);
+const provider = getProvider("anthropic");
+const analysisFindings = await analyzeProject(rootPath, triageFindings, provider);
+
+const allFindings = [...triageFindings, ...analysisFindings];
+// → passa allFindings para o Agente de Feedback Educativo
+```
+
+---
+
+## Posição no pipeline
+
+```
+[Agente de Triagem]  →  [Agente de Análise Contextual]  →  [Agente de Feedback Educativo]
+  determinístico           usa LLM (1 chamada/arquivo)        usa LLM (1 chamada por achado)
+  sem custo de API         recebe achados da Triagem           gera explicação didática
+```
+
+---
+
+## Trabalho futuro
+
+- Implementar `OpenAIProvider` usando o SDK oficial `openai`
+- Implementar `GoogleProvider` usando `@google/generative-ai`
+- Expor seleção de provider na UI da extensão VSCode (configuração do usuário)
+- Trocar modelo para `claude-sonnet-5` (ou equivalente) antes da entrega final

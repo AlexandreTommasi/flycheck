@@ -14,6 +14,13 @@ module.exports = [
     files: ["**/*.ts"],
     languageOptions: {
       parser: tsParser,
+      globals: {
+        process: "readonly",
+        console: "readonly",
+        Buffer: "readonly",
+        setTimeout: "readonly",
+        clearTimeout: "readonly",
+      },
     },
     plugins: {
       "@typescript-eslint": tsPlugin,

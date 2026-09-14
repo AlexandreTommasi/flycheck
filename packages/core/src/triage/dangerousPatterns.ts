@@ -3,15 +3,15 @@ import _traverse from "@babel/traverse";
 import * as t from "@babel/types";
 import { readFileSync } from "fs";
 import path from "path";
-import { Achado, CategoriaTriagem, gerarIdAchado } from "../types";
+import { Finding, TriageCategory, generateFindingId } from "../types";
 
 // @babel/traverse interop: in CJS context .default is the function; in ESM context _traverse already is the function
 const traverse: typeof _traverse =
   (_traverse as unknown as { default: typeof _traverse }).default ?? _traverse;
 
-const METODOS_SQL = new Set(["query", "execute", "run"]);
+const SQL_METHODS = new Set(["query", "execute", "run"]);
 
-function inferirPlugins(ext: string): Parameters<typeof parse>[1] {
+function inferPlugins(ext: string): Parameters<typeof parse>[1] {
   const plugins: Parameters<typeof parse>[1] = { sourceType: "unambiguous", errorRecovery: true };
   if (ext === ".ts") plugins.plugins = ["typescript"];
   else if (ext === ".tsx") plugins.plugins = ["typescript", "jsx"];
@@ -19,54 +19,54 @@ function inferirPlugins(ext: string): Parameters<typeof parse>[1] {
   return plugins;
 }
 
-function criarAchado(
+function createFinding(
   filePath: string,
-  categoria: CategoriaTriagem,
-  severidade: Achado["severidade"],
-  descricaoTecnica: string,
-  linhaInicio: number,
-  linhaFim: number
-): Achado {
+  category: TriageCategory,
+  severity: Finding["severity"],
+  technicalDescription: string,
+  startLine: number,
+  endLine: number
+): Finding {
   return {
-    id: gerarIdAchado(filePath, linhaInicio, categoria),
-    arquivo: filePath,
-    linhaInicio,
-    linhaFim,
-    severidade,
-    categoria,
-    origem: "triagem",
-    descricaoTecnica,
+    id: generateFindingId(filePath, startLine, category),
+    file: filePath,
+    startLine,
+    endLine,
+    severity,
+    category,
+    origin: "triage",
+    technicalDescription,
   };
 }
 
-export function detectarPadroesPerigosos(filePath: string): Achado[] {
+export function detectDangerousPatterns(filePath: string): Finding[] {
   const content = readFileSync(filePath, "utf-8");
   const ext = path.extname(filePath).toLowerCase();
 
   let ast: ReturnType<typeof parse>;
   try {
-    ast = parse(content, inferirPlugins(ext));
+    ast = parse(content, inferPlugins(ext));
   } catch {
     return [];
   }
 
-  const achados: Achado[] = [];
+  const findings: Finding[] = [];
 
   traverse(ast, {
     CallExpression(nodePath) {
       const { node } = nodePath;
 
-      // eval(expr) com argumento não-literal
+      // eval(expr) with non-literal argument
       if (t.isIdentifier(node.callee, { name: "eval" })) {
         const arg = node.arguments[0];
         if (arg && !t.isStringLiteral(arg)) {
           const loc = node.loc!;
-          achados.push(
-            criarAchado(
+          findings.push(
+            createFinding(
               filePath,
-              "eval-perigoso",
-              "critico",
-              "Uso de eval() com expressão dinâmica — permite execução de código arbitrário",
+              "dangerous-eval",
+              "critical",
+              "Use of eval() with dynamic expression — allows arbitrary code execution",
               loc.start.line,
               loc.end.line
             )
@@ -74,26 +74,26 @@ export function detectarPadroesPerigosos(filePath: string): Achado[] {
         }
       }
 
-      // .query() / .execute() / .run() com concatenação ou template literal dinâmico
+      // .query() / .execute() / .run() with string concatenation or dynamic template literal
       if (
         t.isMemberExpression(node.callee) &&
         t.isIdentifier(node.callee.property) &&
-        METODOS_SQL.has(node.callee.property.name)
+        SQL_METHODS.has(node.callee.property.name)
       ) {
         const arg = node.arguments[0];
-        const ehConcatenacao =
+        const isDynamic =
           arg &&
           ((t.isBinaryExpression(arg) && arg.operator === "+") ||
             (t.isTemplateLiteral(arg) && arg.expressions.length > 0));
 
-        if (ehConcatenacao) {
+        if (isDynamic) {
           const loc = node.loc!;
-          achados.push(
-            criarAchado(
+          findings.push(
+            createFinding(
               filePath,
               "sql-injection",
-              "critico",
-              "Concatenação de string em query SQL — use parâmetros nomeados ou prepared statements",
+              "critical",
+              "String concatenation in SQL query — use named parameters or prepared statements",
               loc.start.line,
               loc.end.line
             )
@@ -104,18 +104,18 @@ export function detectarPadroesPerigosos(filePath: string): Achado[] {
 
     NewExpression(nodePath) {
       const { node } = nodePath;
-      // new Function(...args) com algum argumento não-literal
+      // new Function(...args) with any non-literal argument
       if (
         t.isIdentifier(node.callee, { name: "Function" }) &&
         node.arguments.some((arg) => !t.isStringLiteral(arg))
       ) {
         const loc = node.loc!;
-        achados.push(
-          criarAchado(
+        findings.push(
+          createFinding(
             filePath,
-            "eval-perigoso",
-            "critico",
-            "Uso de new Function() com argumento dinâmico — equivalente a eval()",
+            "dangerous-eval",
+            "critical",
+            "Use of new Function() with dynamic argument — equivalent to eval()",
             loc.start.line,
             loc.end.line
           )
@@ -125,19 +125,19 @@ export function detectarPadroesPerigosos(filePath: string): Achado[] {
 
     AssignmentExpression(nodePath) {
       const { node } = nodePath;
-      // element.innerHTML = valor não-literal
+      // element.innerHTML = non-literal value
       if (
         t.isMemberExpression(node.left) &&
         t.isIdentifier(node.left.property, { name: "innerHTML" }) &&
         !t.isStringLiteral(node.right)
       ) {
         const loc = node.loc!;
-        achados.push(
-          criarAchado(
+        findings.push(
+          createFinding(
             filePath,
-            "innerhtml-nao-sanitizado",
-            "importante",
-            "Atribuição a innerHTML com valor não-literal — risco de XSS",
+            "unsafe-innerHTML",
+            "important",
+            "Assignment to innerHTML with non-literal value — XSS risk",
             loc.start.line,
             loc.end.line
           )
@@ -147,15 +147,15 @@ export function detectarPadroesPerigosos(filePath: string): Achado[] {
 
     JSXAttribute(nodePath) {
       const { node } = nodePath;
-      // dangerouslySetInnerHTML sempre flagrado: valor nunca é string literal em JSX
+      // dangerouslySetInnerHTML is always flagged: value is never a string literal in JSX
       if (t.isJSXIdentifier(node.name, { name: "dangerouslySetInnerHTML" })) {
         const loc = node.loc!;
-        achados.push(
-          criarAchado(
+        findings.push(
+          createFinding(
             filePath,
-            "innerhtml-nao-sanitizado",
-            "importante",
-            "Uso de dangerouslySetInnerHTML — risco de XSS se o conteúdo não for sanitizado",
+            "unsafe-innerHTML",
+            "important",
+            "Use of dangerouslySetInnerHTML — XSS risk if content is not sanitized",
             loc.start.line,
             loc.end.line
           )
@@ -165,19 +165,19 @@ export function detectarPadroesPerigosos(filePath: string): Achado[] {
 
     ObjectProperty(nodePath) {
       const { node } = nodePath;
-      // rejectUnauthorized: false — TLS desabilitado
-      const chaveEhRejectUnauthorized =
+      // rejectUnauthorized: false — TLS disabled
+      const isRejectUnauthorized =
         (t.isIdentifier(node.key) && node.key.name === "rejectUnauthorized") ||
         (t.isStringLiteral(node.key) && node.key.value === "rejectUnauthorized");
 
-      if (chaveEhRejectUnauthorized && t.isBooleanLiteral(node.value, { value: false })) {
+      if (isRejectUnauthorized && t.isBooleanLiteral(node.value, { value: false })) {
         const loc = node.loc!;
-        achados.push(
-          criarAchado(
+        findings.push(
+          createFinding(
             filePath,
-            "tls-desabilitado",
-            "importante",
-            "TLS desabilitado via rejectUnauthorized: false — conexões sem validação de certificado",
+            "tls-disabled",
+            "important",
+            "TLS disabled via rejectUnauthorized: false — connections without certificate validation",
             loc.start.line,
             loc.end.line
           )
@@ -186,5 +186,5 @@ export function detectarPadroesPerigosos(filePath: string): Achado[] {
     },
   });
 
-  return achados;
+  return findings;
 }

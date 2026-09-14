@@ -16,11 +16,12 @@ packages/
 
 - core/ # lógica de análise: pipeline de agentes, providers de IA
   - src/
-    - triagem/ # Agente de Triagem (determinístico, sem LLM)
-    - analise/ # Agente de Análise Contextual (usa LLM)
-    - feedback/ # Agente de Feedback Educativo (usa LLM)
-    - providers/ # adaptadores para OpenAI, Anthropic, Google (BYOK)
-    - types.ts # tipos compartilhados (Achado, Severidade, etc.)
+    - triage/ # Triage Agent (deterministic, no LLM)
+    - analysis/ # Contextual Analysis Agent (uses LLM)
+    - feedback/ # Educational Feedback Agent (uses LLM)
+    - providers/ # adapters for OpenAI, Anthropic, Google (BYOK)
+    - types.ts # shared types (Finding, TriageCategory, etc.)
+  - test-scenarios/ # manual test fixture files
 - extension/ # extensão VSCode: sidebar, badges, decorations, webview
 
 packages/core NÃO depende de nenhuma API do VSCode — precisa ser testável
@@ -41,52 +42,68 @@ APIs do VSCode.
 ## Convenções de código
 
 - TypeScript em tudo.
-- Nomes de arquivo e função em português quando forem específicos do domínio
-  do projeto (ex: triagem, achado), em inglês para conceitos técnicos
-  genéricos (ex: parser, scanner).
+- **Todo código em inglês**: nomes de arquivo, diretório, função, tipo,
+  interface, campo, constante, variável, valor de string em tipos de domínio
+  (ex: `"triage"`, `"critical"`, `"exposed-secret"`) e comentários de código.
+  Documentação em README.md e docs/ pode ficar em português.
 - Cada agente é uma função pura que recebe input e devolve output, sem
   estado global, sem side effect além de leitura de arquivo.
 - Testes com Vitest, um arquivo .test.ts ao lado de cada módulo.
 - Commits em português, seguindo Conventional Commits (feat:, fix:,
   chore:, test:).
 
-## Tipo central: Achado
+## Documentação — regra obrigatória
 
-Toda saída de agente de análise usa essa estrutura (ajustar em types.ts
-conforme necessário, mas manter os agentes consistentes entre si):
+**Toda alteração de código deve vir acompanhada da atualização das docs.**
+Antes de considerar uma tarefa concluída, verificar e atualizar:
 
-interface Achado {
-id: string; // sha256(arquivo + linhaInicio + categoria)[0:12]
-arquivo: string;
-linhaInicio: number;
-linhaFim: number;
-severidade: "critico" | "importante" | "sugestao";
-categoria: string; // texto livre — ver nota abaixo
-origem: "triagem" | "analise" | "feedback";
-descricaoTecnica: string;
+- `README.md` — status atual, contagem de testes, comandos (se mudaram)
+- `docs/arquitetura-tecnica.md` — se um arquivo, pasta, função pública ou
+  tipo central foi criado, renomeado ou removido
+- `docs/agentes/<agente>.md` — se a interface, o comportamento ou as
+  dependências do agente mudaram
+- `CLAUDE.md` — se uma nova convenção foi estabelecida ou uma existente mudou
+
+Documentação desatualizada é tão problemática quanto código quebrado: engana
+quem lê e gera decisões erradas nas próximas sessões de desenvolvimento.
+
+## Central type: Finding
+
+All agent output uses this structure (adjust in types.ts as needed, but
+keep agents consistent with each other):
+
+interface Finding {
+id: string; // sha256(file + startLine + category)[0:12]
+file: string;
+startLine: number;
+endLine: number;
+severity: "critical" | "important" | "suggestion";
+category: string; // free text — see note below
+origin: "triage" | "analysis" | "feedback";
+technicalDescription: string;
 }
 
-O campo "categoria" serve para agrupamento e exibição na UI. A descrição
-detalhada do problema sempre vai em "descricaoTecnica", independente do
-valor de categoria.
+The "category" field is used for grouping and UI display. The detailed
+problem description always goes in "technicalDescription", regardless of
+the category value.
 
-O design intencional é: categoria é string (texto livre) na interface Achado
-porque agentes baseados em LLM (Análise Contextual, Feedback Educativo)
-categorizam livremente — problemas detectados por LLM não cabem em um enum
-fixo. Já o Agente de Triagem, por ser determinístico (AST/regex), usa apenas
-um conjunto fechado de categorias, declarado como CategoriaTriagem em types.ts:
+Intentional design: category is string (free text) in the Finding interface
+because LLM-based agents (Contextual Analysis, Educational Feedback)
+categorize freely — problems detected by LLM don't fit a fixed enum.
+The Triage Agent, being deterministic (AST/regex), uses only a closed set
+of categories, declared as TriageCategory in types.ts:
 
-type CategoriaTriagem =
-| "secret-exposto"
-| "eval-perigoso"
+type TriageCategory =
+| "exposed-secret"
+| "dangerous-eval"
 | "sql-injection"
-| "innerhtml-nao-sanitizado"
-| "tls-desabilitado";
+| "unsafe-innerHTML"
+| "tls-disabled";
 
-O módulo triagem/ usa CategoriaTriagem internamente para tipar suas funções
-(garantindo que só produza essas 5 categorias conhecidas). Ao construir o
-objeto Achado final, o valor é atribuído normalmente a categoria: string,
-pois CategoriaTriagem é um subconjunto válido de string.
+The triage/ module uses TriageCategory internally to type its functions
+(ensuring it only produces these 5 known categories). When building the
+final Finding object, the value is assigned normally to category: string,
+since TriageCategory is a valid subset of string.
 
 ## Status atual
 

@@ -14,9 +14,13 @@ Software, INATEL).
 - ✅ **Agente de Triagem** implementado: detecção de segredos expostos
   (OpenAI, Anthropic, Google/Gemini, Slack) e de 5 padrões de código
   perigosos via análise de AST (eval, SQL injection, innerHTML não
-  sanitizado, TLS desabilitado). 21 testes automatizados passando.
-- 🚧 **Agente de Análise Contextual** e **Agente de Feedback Educativo**:
-  ainda não implementados (próximas etapas do pipeline).
+  sanitizado, TLS desabilitado). 20 testes automatizados passando.
+- ✅ **Agente de Análise Contextual** implementado: usa LLM via sistema
+  BYOK (Anthropic implementado; OpenAI e Google como placeholders). Recebe
+  o código e os achados da Triagem, identifica problemas sutis via tool use
+  estruturado. 7 testes automatizados passando.
+- 🚧 **Agente de Feedback Educativo**: ainda não implementado (próxima
+  etapa do pipeline).
 - 🚧 **Extensão VSCode**: scaffold criado (comando, decorations, painel de
   diagnósticos, sidebar, webview), mas ainda sem lógica conectada ao
   `@flycheck/core`.
@@ -29,9 +33,10 @@ diferente dentro de `packages/core`:
 1. **Triagem** *(implementado)* — determinística, sem uso de IA. Varre o
    repositório inteiro procurando segredos expostos e padrões de código
    perigosos conhecidos.
-2. **Análise Contextual** *(planejado)* — usará um modelo de linguagem (LLM)
+2. **Análise Contextual** *(implementado)* — usa um modelo de linguagem (LLM)
    para encontrar problemas mais sutis que a Triagem não detecta sozinha
-   (lógica perigosa, falta de validação, edge cases).
+   (lógica perigosa, falta de validação, edge cases). Retorna JSON
+   estruturado via tool use (function calling).
 3. **Feedback Educativo** *(planejado)* — converterá cada achado técnico
    numa explicação didática: o que está errado, por que importa, um exemplo
    de consequência real, e uma pergunta que estimula quem está aprendendo a
@@ -39,25 +44,34 @@ diferente dentro de `packages/core`:
 
 ## Estrutura do projeto
 
+```
 packages/
-├── core/ # lógica de análise, sem depender do VSCode
-│ └── src/
-│ ├── triagem/ # Agente de Triagem (implementado)
-│ │ ├── arquivos.ts # descoberta de arquivos no workspace
-│ │ ├── padroesPerigosos.ts # detecção via AST (Babel)
-│ │ ├── secrets.ts # detecção de segredos (secretlint)
-│ │ └── README.md # documentação técnica do agente
-│ └── types.ts # tipos compartilhados (Achado, etc.)
-└── extension/ # extensão VSCode
-└── src/
-├── commands/ # comandos disparados pelo usuário
-├── decorations/ # a mosca pousando nos blocos de código
-├── diagnostics/ # integração com o painel Problems
-├── sidebar/ # painel lateral com a lista de achados
-└── webview/ # painel de explicação didática
+├── core/                   # lógica de análise, sem depender do VSCode
+│   ├── src/
+│   │   ├── triage/         # Agente de Triagem (implementado)
+│   │   │   ├── files.ts          # descoberta de arquivos no workspace
+│   │   │   ├── dangerousPatterns.ts  # detecção via AST (Babel)
+│   │   │   └── secrets.ts        # detecção de segredos (secretlint)
+│   │   ├── analysis/       # Agente de Análise Contextual (implementado)
+│   │   │   ├── index.ts          # analyzeProject — função principal
+│   │   │   └── prompt.ts         # buildPrompt — monta o prompt para o LLM
+│   │   ├── providers/      # adaptadores de LLM (BYOK)
+│   │   │   ├── anthropic.ts      # AnthropicProvider (real)
+│   │   │   ├── openai.ts         # OpenAIProvider (placeholder)
+│   │   │   ├── google.ts         # GoogleProvider (placeholder)
+│   │   │   └── types.ts          # AIProvider, RawFinding
+│   │   └── types.ts        # tipos compartilhados (Finding, TriageCategory)
+│   └── test-scenarios/     # fixtures manuais de validação (positivo/negativo)
+└── extension/              # extensão VSCode
+    └── src/
+        ├── commands/       # comandos disparados pelo usuário
+        ├── decorations/    # a mosca pousando nos blocos de código
+        ├── diagnostics/    # integração com o painel Problems
+        ├── sidebar/        # painel lateral com a lista de achados
+        └── webview/        # painel de explicação didática
 
-docs/ # especificação completa e roadmap do projeto
-
+docs/                       # especificação completa e roadmap do projeto
+```
 
 `packages/core` não depende de nenhuma API do VSCode — é testável de forma
 isolada. Só `packages/extension` importa `core` e usa APIs do editor.
@@ -85,13 +99,19 @@ Validação manual do Agente de Triagem contra cenários de código realistas
 
 ```bash
 cd packages/core
-npm run validar-triagem
+npm run validate-triage
 # ou contra um projeto real:
-npm run validar-triagem -- --path "C:\caminho\do\projeto"
+npm run validate-triage -- --path "C:\caminho\do\projeto"
 ```
 
-Mais detalhes em
-[`packages/core/src/triagem/README.md`](packages/core/src/triagem/README.md).
+Teste manual do Agente de Análise Contextual contra arquivos reais
+(requer `ANTHROPIC_API_KEY` no arquivo `.env`):
+
+```bash
+cd packages/core
+cp .env.example .env          # preencha com sua chave
+npm run test-analysis-real
+```
 
 ## Qualidade de código
 
@@ -117,10 +137,17 @@ Mais detalhes em
 
 - [`docs/flycheck-spec.md`](docs/flycheck-spec.md) — especificação completa
   do projeto: problema, objetivo, arquitetura, pesquisa e referências.
-- [`packages/core/src/triagem/README.md`](packages/core/src/triagem/README.md)
-  — documentação técnica do Agente de Triagem.
-- [`CLAUDE.md`](CLAUDE.md) — contexto do projeto para desenvolvimento
-  assistido por IA.
+- [`docs/arquitetura-tecnica.md`](docs/arquitetura-tecnica.md) — referência
+  técnica de cada pasta e arquivo: o que faz, como se conecta, fluxo de dados
+  completo.
+- [`docs/agentes/triagem.md`](docs/agentes/triagem.md) — documentação técnica
+  do Agente de Triagem: categorias detectadas, contrato de saída, dependências,
+  como testar.
+- [`docs/agentes/analise-contextual.md`](docs/agentes/analise-contextual.md)
+  — documentação técnica do Agente de Análise Contextual: interface pública,
+  sistema BYOK, tool use, como testar.
+- [`CLAUDE.md`](CLAUDE.md) — contexto e convenções do projeto para
+  desenvolvimento assistido por IA.
 
 ## Equipe
 
