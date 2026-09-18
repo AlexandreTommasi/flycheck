@@ -177,7 +177,7 @@ lógica conectada ao `@flycheck/core`.
 | Arquivo / Pasta                           | O que faz |
 | ----------------------------------------- | --------- |
 | `src/extension.ts`                        | **Entry point da extensão.** Função `activate` chamada pelo VSCode ao ativar a extensão. Instancia `FindingsTreeProvider`, `FindingsDiagnostics` e `FlyDecorator` e registra o comando `flycheck.scanWorkspace`. |
-| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Quando executado, dispara a análise do workspace. Hoje é scaffold — exibe apenas uma mensagem. Aqui será conectado o `scanWorkspace` e `analyzeProject` do `@flycheck/core`. |
+| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Conecta `scanWorkspace` (Triagem) e `analyzeProject` (Análise Contextual) do `@flycheck/core`, imprimindo os achados no `OutputChannel` "FlyCheck". Implementado, mas ainda não validado em execução real — falta confirmar que o pipeline roda ponta a ponta sem erro contra um workspace de teste. |
 | `src/decorations/flyDecorator.ts`         | `FlyDecorator` — gerencia as decorações visuais no editor. Responsável por renderizar a mosca e o destaque de linha nos trechos com achados. Usa `vscode.TextEditorDecorationType` com destaque na linha inteira e indicador na régua lateral direita. |
 | `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Gera os sublinhados ondulados nos arquivos, os badges com contagem de erros no Explorer e as entradas no painel de problemas. |
 | `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` da sidebar. Implementa `vscode.TreeDataProvider`. Hoje retorna lista vazia; quando conectado ao core, exibirá achados agrupados por arquivo. |
@@ -229,6 +229,11 @@ allFindings → extension:
   ├── FindingsTreeProvider.refresh()      → sidebar com lista
   └── FeedbackPanel.show(finding)         → explicação didática (webview)
 ```
+
+> **Nota (17/09):** o caminho Triagem → Análise Contextual → Output
+> descrito acima está implementado no código, mas ainda não foi validado
+> rodando de fato (ver status em README.md). Antes de assumir que
+> funciona, rodar o comando manualmente contra um workspace de teste.
 
 ---
 
