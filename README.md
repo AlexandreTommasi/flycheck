@@ -21,8 +21,14 @@ Software, INATEL).
   estruturado. 7 testes automatizados passando.
 - 🚧 **Agente de Feedback Educativo**: ainda não implementado (próxima
   etapa do pipeline).
-- 🚧 **Extensão VSCode**: scaffold criado (comando, decorations, painel de
-  diagnósticos, sidebar, webview), mas ainda sem lógica conectada ao
+- 🚧 **Integração mínima com o VSCode**: implementada, ainda não validada
+  em execução. O comando `FlyCheck: Analisar Workspace` conecta o pipeline
+  real (Triagem + Análise Contextual) e imprime os achados no painel
+  Output ("FlyCheck"). Falta rodar de ponta a ponta e confirmar que
+  funciona (ver tarefa de validação no roadmap). Ainda sem interface
+  visual (badges, mosca, webview) — só texto no console por enquanto.
+- 🚧 **Extensão VSCode**: scaffold do restante (decorations, painel de
+  diagnósticos, sidebar, webview) criado, mas ainda sem lógica conectada ao
   `@flycheck/core`.
 
 ## Como funciona (pipeline de agentes)
