@@ -142,11 +142,20 @@ export class AnthropicProvider implements AIProvider {
 
     const response = await client.messages.create({
       model: MODEL,
-      max_tokens: 2048,
+      max_tokens: 4096,
       tools: [PROVIDE_FEEDBACK_TOOL],
       tool_choice: { type: "any" },
       messages: [{ role: "user", content: prompt }],
     });
+
+    // Detect truncation before inspecting the content: a "max_tokens" stop_reason means
+    // the tool call was cut mid-stream and the input object will be partial/corrupt.
+    if (response.stop_reason === "max_tokens") {
+      throw new Error(
+        `[AnthropicProvider] generateFeedback truncated by max_tokens for finding ${finding.id} ` +
+          `(${finding.category} at ${finding.file}:${finding.startLine})`
+      );
+    }
 
     for (const block of response.content) {
       if (block.type === "tool_use" && block.name === "provide_feedback") {

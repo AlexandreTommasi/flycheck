@@ -191,4 +191,59 @@ describe("generateFeedback", () => {
     expect(spyProvider.calls).toHaveLength(1);
     expect(spyProvider.calls[0]!.code).toBe("");
   });
+
+  it("skips a finding whose provider call throws, returning valid feedbacks for the rest", async () => {
+    const goodFinding = makeFinding({ id: "good001", startLine: 1 });
+    const badFinding = makeFinding({ id: "bad002", startLine: 2 });
+    const code = new Map([["/project/app.ts", "const x = 1;"]]);
+
+    const partialProvider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(finding: Finding): Promise<RawFeedback> {
+        if (finding.id === "bad002") {
+          throw new Error("LLM call failed");
+        }
+        return makeRawFeedback({ whatIsWrong: "Valid feedback" });
+      },
+    };
+
+    const result = await generateFeedback([goodFinding, badFinding], code, partialProvider);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]!.findingId).toBe("good001");
+    expect(result[0]!.whatIsWrong).toBe("Valid feedback");
+  });
+
+  it("skips a finding whose feedback has an empty field or suspicious XML markup", async () => {
+    const emptyField = makeFinding({ id: "empty01", startLine: 1 });
+    const xmlMarkup = makeFinding({ id: "xml002", startLine: 2 });
+    const goodFinding = makeFinding({ id: "good03", startLine: 3 });
+    const code = new Map([["/project/app.ts", "const x = 1;"]]);
+
+    const malformedProvider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(finding: Finding): Promise<RawFeedback> {
+        if (finding.id === "empty01") {
+          return makeRawFeedback({ whatIsWrong: "" });
+        }
+        if (finding.id === "xml002") {
+          return makeRawFeedback({ suggestedFix: "Use </input> correctly" });
+        }
+        return makeRawFeedback({ whatIsWrong: "Good feedback" });
+      },
+    };
+
+    const result = await generateFeedback(
+      [emptyField, xmlMarkup, goodFinding],
+      code,
+      malformedProvider
+    );
+
+    expect(result).toHaveLength(1);
+    expect(result[0]!.findingId).toBe("good03");
+  });
 });

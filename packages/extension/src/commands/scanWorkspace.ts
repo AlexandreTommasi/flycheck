@@ -61,6 +61,17 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
         feedbacks.map((fb) => [fb.findingId, fb])
       );
 
+      // Track findings whose feedback was attempted but failed (malformed/truncated LLM
+      // response). These are in findingsForFeedback but absent from feedbackById.
+      const feedbackFailedIds = new Set<string>(
+        findingsForFeedback.filter((f) => !feedbackById.has(f.id)).map((f) => f.id)
+      );
+      if (feedbackFailedIds.size > 0) {
+        outputChannel.appendLine(
+          `[AVISO] ${feedbackFailedIds.size} achado(s) com feedback malformado ou inválido foram pulados.`
+        );
+      }
+
       // Print results
       outputChannel.appendLine("");
       outputChannel.appendLine("═".repeat(60));
@@ -84,6 +95,10 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
           outputChannel.appendLine(`Consequência real: ${feedback.realWorldConsequence}`);
           outputChannel.appendLine(`Pense nisso: ${feedback.socraticQuestion}`);
           outputChannel.appendLine(`Sugestão: ${feedback.suggestedFix}`);
+        } else if (feedbackFailedIds.has(finding.id)) {
+          outputChannel.appendLine(
+            `[AVISO] Feedback malformado para o achado ${finding.id}, pulando.`
+          );
         }
 
         outputChannel.appendLine("─".repeat(60));

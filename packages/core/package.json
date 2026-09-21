@@ -2,7 +2,8 @@
   "name": "@flycheck/core",
   "version": "0.0.1",
   "description": "Pipeline de agentes: triagem, análise contextual e feedback educativo",
-  "main": "src/index.ts",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",

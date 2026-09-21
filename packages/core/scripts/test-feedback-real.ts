@@ -4,23 +4,21 @@
  *
  * Usage:
  *   cd packages/core
- *   npm run test-feedback-real
- *
- * Runs the full pipeline (Triage → Contextual Analysis → Educational Feedback)
- * against built-in fixtures and prints feedback for the first 2 findings.
+ *   npm run test-feedback-real                        # uses built-in fixtures, first 2 findings
+ *   npm run test-feedback-real -- --path /some/dir    # full pipeline against a real directory, all findings
  *
  * Requires: ANTHROPIC_API_KEY in the .env file (copy .env.example as .env).
  */
 
 import "dotenv/config";
-import { writeFileSync, mkdtempSync, rmSync, readFileSync } from "fs";
+import { writeFileSync, mkdtempSync, rmSync, readFileSync, existsSync } from "fs";
 import { tmpdir } from "os";
-import { join } from "path";
+import path, { join } from "path";
 import { AnthropicProvider } from "../src/providers/anthropic";
 import { scanWorkspace } from "../src/triage/index";
 import { analyzeProject } from "../src/analysis/index";
 import { generateFeedback } from "../src/feedback/index";
-import type { Finding } from "../src/types";
+import type { Finding, EducationalFeedback } from "../src/types";
 
 const EXAMPLE_DIVISION_WITHOUT_GUARD = `
 export function calculateAverage(values: number[]): number {
@@ -51,87 +49,127 @@ export function processPayment(amount: number): boolean {
 }
 `;
 
-function printFeedback(
-  finding: Finding,
-  feedback: {
-    findingId: string;
-    whatIsWrong: string;
-    whyItMatters: string;
-    realWorldConsequence: string;
-    socraticQuestion: string;
-    suggestedFix: string;
+// ── Argument parsing ──────────────────────────────────────────────────────────
+function parseArgs(): { pathArg: string | null } {
+  const args = process.argv.slice(2);
+  const idx = args.indexOf("--path");
+  if (idx !== -1 && args[idx + 1]) {
+    return { pathArg: path.resolve(args[idx + 1]!) };
   }
-) {
+  return { pathArg: null };
+}
+
+// ── Output helper ─────────────────────────────────────────────────────────────
+function printFeedback(finding: Finding, feedback: EducationalFeedback) {
   const fileName = finding.file.split(/[\\/]/).pop();
   console.log(`\n${"═".repeat(70)}`);
   console.log(`Finding: [${finding.severity.toUpperCase()}] ${fileName}:${finding.startLine}`);
   console.log(`Category: ${finding.category}`);
   console.log(`ID: ${finding.id}`);
   console.log(`${"─".repeat(70)}`);
-  console.log(`🐛 What's wrong:\n  ${feedback.whatIsWrong}`);
-  console.log(`\n⚠️  Why it matters:\n  ${feedback.whyItMatters}`);
-  console.log(`\n🌍 Real-world consequence:\n  ${feedback.realWorldConsequence}`);
-  console.log(`\n🤔 Think about it:\n  ${feedback.socraticQuestion}`);
-  console.log(`\n✅ Suggested fix:\n  ${feedback.suggestedFix}`);
+  console.log(`What's wrong:\n  ${feedback.whatIsWrong}`);
+  console.log(`\nWhy it matters:\n  ${feedback.whyItMatters}`);
+  console.log(`\nReal-world consequence:\n  ${feedback.realWorldConsequence}`);
+  console.log(`\nThink about it:\n  ${feedback.socraticQuestion}`);
+  console.log(`\nSuggested fix:\n  ${feedback.suggestedFix}`);
 }
 
-async function main() {
-  console.log("=== Manual Test — Educational Feedback Agent ===\n");
-  console.log("Running full pipeline: Triage → Analysis → Feedback\n");
+function buildCodeMap(findings: Finding[]): Map<string, string> {
+  const codeMap = new Map<string, string>();
+  const seen = new Set<string>();
+  for (const f of findings) {
+    if (seen.has(f.file)) continue;
+    seen.add(f.file);
+    if (existsSync(f.file)) {
+      codeMap.set(f.file, readFileSync(f.file, "utf-8"));
+    }
+  }
+  return codeMap;
+}
 
+async function runPipeline(targetDir: string, label: string, maxFindings: number | null) {
+  const provider = new AnthropicProvider();
+
+  console.log(`\nStep 1: Running Triage Agent against ${label}...`);
+  const triageFindings = await scanWorkspace(targetDir);
+  console.log(`  → ${triageFindings.length} triage finding(s)`);
+
+  console.log("Step 2: Running Contextual Analysis Agent...");
+  const analysisFindings = await analyzeProject(targetDir, triageFindings, provider);
+  console.log(`  → ${analysisFindings.length} analysis finding(s)`);
+
+  const allFindings = [...triageFindings, ...analysisFindings];
+  console.log(`\nTotal findings: ${allFindings.length}`);
+
+  if (allFindings.length === 0) {
+    console.log("No findings to generate feedback for.");
+    return;
+  }
+
+  const findingsToProcess = maxFindings !== null ? allFindings.slice(0, maxFindings) : allFindings;
+
+  const limitNote = maxFindings !== null ? ` (limited to first ${maxFindings})` : ` (all findings)`;
+  console.log(
+    `\nStep 3: Generating Educational Feedback for ${findingsToProcess.length} finding(s)${limitNote}...`
+  );
+
+  const codeMap = buildCodeMap(findingsToProcess);
+  const feedbacks = await generateFeedback(findingsToProcess, codeMap, provider);
+
+  // Build lookup for clean print loop
+  const feedbackById = new Map(feedbacks.map((fb) => [fb.findingId, fb]));
+
+  console.log(`\n${"═".repeat(70)}`);
+  console.log("EDUCATIONAL FEEDBACK RESULTS");
+
+  for (const finding of findingsToProcess) {
+    const feedback = feedbackById.get(finding.id);
+    if (feedback) {
+      printFeedback(finding, feedback);
+    } else {
+      const fileName = finding.file.split(/[\\/]/).pop();
+      console.log(`\n${"═".repeat(70)}`);
+      console.log(
+        `[AVISO] Feedback ausente para ${fileName}:${finding.startLine} (${finding.category}) — excluído por truncamento ou validação falha.`
+      );
+    }
+  }
+
+  console.log(`\n${"═".repeat(70)}`);
+  console.log(
+    `\nDone. ${feedbacks.length}/${findingsToProcess.length} feedback(s) gerado(s) com sucesso.`
+  );
+}
+
+// ── FREE SCAN mode: any folder, all findings ──────────────────────────────────
+async function freeScanMode(target: string) {
+  console.log("=== Manual Test — Educational Feedback Agent (free scan) ===");
+  await runPipeline(target, target, null);
+}
+
+// ── FIXTURES mode: built-in example files, first 2 findings ──────────────────
+async function fixturesMode() {
+  console.log("=== Manual Test — Educational Feedback Agent (fixtures) ===");
   const tempDir = mkdtempSync(join(tmpdir(), "flycheck-feedback-real-"));
 
   try {
     const fileA = join(tempDir, "calculation.ts");
     const fileB = join(tempDir, "data.ts");
-
     writeFileSync(fileA, EXAMPLE_DIVISION_WITHOUT_GUARD, "utf-8");
     writeFileSync(fileB, EXAMPLE_WEAK_AUTHENTICATION, "utf-8");
-
-    const provider = new AnthropicProvider();
-
-    console.log("Step 1: Running Triage Agent...");
-    const triageFindings = await scanWorkspace(tempDir);
-    console.log(`  → ${triageFindings.length} triage finding(s)`);
-
-    console.log("Step 2: Running Contextual Analysis Agent...");
-    const analysisFindings = await analyzeProject(tempDir, triageFindings, provider);
-    console.log(`  → ${analysisFindings.length} analysis finding(s)`);
-
-    const allFindings = [...triageFindings, ...analysisFindings];
-    console.log(`\nTotal findings: ${allFindings.length}`);
-
-    if (allFindings.length === 0) {
-      console.log("No findings to generate feedback for.");
-      return;
-    }
-
-    // Process only the first 2 findings to validate quality without burning tokens
-    const findingsToProcess = allFindings.slice(0, 2);
-    console.log(
-      `\nStep 3: Generating Educational Feedback for ${findingsToProcess.length} finding(s)...`
-    );
-
-    const codeMap = new Map<string, string>([
-      [fileA, readFileSync(fileA, "utf-8")],
-      [fileB, readFileSync(fileB, "utf-8")],
-    ]);
-
-    const feedbacks = await generateFeedback(findingsToProcess, codeMap, provider);
-
-    console.log(`\n${"═".repeat(70)}`);
-    console.log("EDUCATIONAL FEEDBACK RESULTS");
-
-    for (let i = 0; i < feedbacks.length; i++) {
-      const finding = findingsToProcess[i]!;
-      const feedback = feedbacks[i]!;
-      printFeedback(finding, feedback);
-    }
-
-    console.log(`\n${"═".repeat(70)}`);
-    console.log("\nDone.");
+    await runPipeline(tempDir, "built-in fixtures", 2);
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+// ── Entry point ───────────────────────────────────────────────────────────────
+async function main() {
+  const { pathArg } = parseArgs();
+  if (pathArg) {
+    await freeScanMode(pathArg);
+  } else {
+    await fixturesMode();
   }
 }
 
