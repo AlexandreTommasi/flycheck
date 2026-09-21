@@ -3,7 +3,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Finding } from "../types";
-import type { AIProvider, RawFinding } from "../providers/types";
+import type { AIProvider, RawFeedback, RawFinding } from "../providers/types";
 import { getProvider } from "../providers";
 import { analyzeProject } from "./index";
 
@@ -16,6 +16,10 @@ class FakeProvider implements AIProvider {
     _fileName: string
   ): Promise<RawFinding[]> {
     return this.returns;
+  }
+
+  async generateFeedback(_finding: Finding, _code: string): Promise<RawFeedback> {
+    throw new Error("FakeProvider.generateFeedback not implemented in analysis tests");
   }
 }
 
@@ -97,6 +101,9 @@ describe("analyzeProject", () => {
           },
         ];
       },
+      async generateFeedback(): Promise<RawFeedback> {
+        throw new Error("not used");
+      },
     };
 
     const result = await analyzeProject(tempDir, [], countingProvider);
@@ -131,6 +138,9 @@ describe("analyzeProject", () => {
         receivedByFile[fileName] = triageFindings;
         return [];
       },
+      async generateFeedback(): Promise<RawFeedback> {
+        throw new Error("not used");
+      },
     };
 
     await analyzeProject(tempDir, [triageFindingA], spyProvider);
@@ -161,5 +171,35 @@ describe("getProvider", () => {
     const provider = getProvider("google");
     expect(provider).toBeDefined();
     await expect(provider.analyzeCode("", [], "test.ts")).rejects.toThrow("TODO");
+  });
+
+  it("getProvider('openai') throws TODO when generateFeedback is called", async () => {
+    const provider = getProvider("openai");
+    const stub: Finding = {
+      id: "x",
+      file: "f.ts",
+      startLine: 1,
+      endLine: 1,
+      severity: "suggestion",
+      category: "c",
+      origin: "triage",
+      technicalDescription: "d",
+    };
+    await expect(provider.generateFeedback(stub, "", "pt-BR")).rejects.toThrow("TODO");
+  });
+
+  it("getProvider('google') throws TODO when generateFeedback is called", async () => {
+    const provider = getProvider("google");
+    const stub: Finding = {
+      id: "x",
+      file: "f.ts",
+      startLine: 1,
+      endLine: 1,
+      severity: "suggestion",
+      category: "c",
+      origin: "triage",
+      technicalDescription: "d",
+    };
+    await expect(provider.generateFeedback(stub, "", "pt-BR")).rejects.toThrow("TODO");
   });
 });

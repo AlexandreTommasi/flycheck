@@ -55,6 +55,7 @@ implementação de `AIProvider`:
 // packages/core/src/providers/types.ts
 interface AIProvider {
   analyzeCode(code: string, triageFindings: Finding[], fileName: string): Promise<RawFinding[]>;
+  generateFeedback(finding: Finding, code: string, language: SupportedLanguage): Promise<RawFeedback>;
 }
 ```
 

@@ -18,15 +18,16 @@ Software, INATEL).
 - ✅ **Agente de Análise Contextual** implementado: usa LLM via sistema
   BYOK (Anthropic implementado; OpenAI e Google como placeholders). Recebe
   o código e os achados da Triagem, identifica problemas sutis via tool use
-  estruturado. 7 testes automatizados passando.
-- 🚧 **Agente de Feedback Educativo**: ainda não implementado (próxima
-  etapa do pipeline).
+  estruturado. 9 testes automatizados passando.
+- ✅ **Agente de Feedback Educativo** implementado: converte achados técnicos
+  em explicações didáticas (o que está errado, por que importa, consequência
+  real, pergunta socrática, sugestão de correção). 1 chamada de LLM por
+  achado em paralelo. 8 testes automatizados passando. Total: 38 testes.
 - 🚧 **Integração mínima com o VSCode**: implementada, ainda não validada
   em execução. O comando `FlyCheck: Analisar Workspace` conecta o pipeline
-  real (Triagem + Análise Contextual) e imprime os achados no painel
-  Output ("FlyCheck"). Falta rodar de ponta a ponta e confirmar que
-  funciona (ver tarefa de validação no roadmap). Ainda sem interface
-  visual (badges, mosca, webview) — só texto no console por enquanto.
+  completo (Triagem + Análise Contextual + Feedback Educativo) e imprime
+  os achados com feedback no painel Output ("FlyCheck"). Ainda sem
+  interface visual (badges, mosca, webview) — só texto no console por enquanto.
 - 🚧 **Extensão VSCode**: scaffold do restante (decorations, painel de
   diagnósticos, sidebar, webview) criado, mas ainda sem lógica conectada ao
   `@flycheck/core`.
@@ -43,10 +44,10 @@ diferente dentro de `packages/core`:
    para encontrar problemas mais sutis que a Triagem não detecta sozinha
    (lógica perigosa, falta de validação, edge cases). Retorna JSON
    estruturado via tool use (function calling).
-3. **Feedback Educativo** *(planejado)* — converterá cada achado técnico
+3. **Feedback Educativo** *(implementado)* — converte cada achado técnico
    numa explicação didática: o que está errado, por que importa, um exemplo
-   de consequência real, e uma pergunta que estimula quem está aprendendo a
-   pensar antes de ver a correção.
+   de consequência real, e uma pergunta socrática que estimula quem está
+   aprendendo a pensar antes de ver a correção.
 
 ## Estrutura do projeto
 
@@ -61,12 +62,15 @@ packages/
 │   │   ├── analysis/       # Agente de Análise Contextual (implementado)
 │   │   │   ├── index.ts          # analyzeProject — função principal
 │   │   │   └── prompt.ts         # buildPrompt — monta o prompt para o LLM
+│   │   ├── feedback/       # Agente de Feedback Educativo (implementado)
+│   │   │   ├── index.ts          # generateFeedback — 1 chamada/achado em paralelo
+│   │   │   └── prompt.ts         # buildFeedbackPrompt — extrai contexto e monta prompt
 │   │   ├── providers/      # adaptadores de LLM (BYOK)
 │   │   │   ├── anthropic.ts      # AnthropicProvider (real)
 │   │   │   ├── openai.ts         # OpenAIProvider (placeholder)
 │   │   │   ├── google.ts         # GoogleProvider (placeholder)
-│   │   │   └── types.ts          # AIProvider, RawFinding
-│   │   └── types.ts        # tipos compartilhados (Finding, TriageCategory)
+│   │   │   └── types.ts          # AIProvider, RawFinding, RawFeedback
+│   │   └── types.ts        # tipos compartilhados (Finding, EducationalFeedback, TriageCategory)
 │   └── test-scenarios/     # fixtures manuais de validação (positivo/negativo)
 └── extension/              # extensão VSCode
     └── src/
@@ -119,6 +123,24 @@ cp .env.example .env          # preencha com sua chave
 npm run test-analysis-real
 ```
 
+Comando oficial para rodar o pipeline completo contra qualquer pasta
+(requer `ANTHROPIC_API_KEY`):
+
+```bash
+cd packages/core
+npm run check                          # pergunta interativamente qual pasta analisar
+npm run check -- "caminho/da/pasta"    # ou passe a pasta direto
+```
+
+Teste manual do Agente de Feedback Educativo — smoke test com fixtures fixas,
+ou pipeline completo contra um diretório real:
+
+```bash
+cd packages/core
+npm run test-feedback-real                       # smoke test: 2 achados nas fixtures
+npm run test-feedback-real -- --path "test-scenarios"  # todos os achados do diretório
+```
+
 ## Qualidade de código
 
 - **Lint**: `npm run lint` / `npm run lint:fix` (ESLint, incluindo uma regra
@@ -152,6 +174,12 @@ npm run test-analysis-real
 - [`docs/agentes/analise-contextual.md`](docs/agentes/analise-contextual.md)
   — documentação técnica do Agente de Análise Contextual: interface pública,
   sistema BYOK, tool use, como testar.
+- [`docs/agentes/feedback-educativo.md`](docs/agentes/feedback-educativo.md)
+  — documentação técnica do Agente de Feedback Educativo: contrato de saída,
+  estratégia de chamadas paralelas, contexto de código, como testar.
+- [`docs/agentes/integracao-vscode.md`](docs/agentes/integracao-vscode.md)
+  — documentação da integração com o VSCode: comando `flycheck.scanWorkspace`,
+  como testar com F5, gestão provisória de chaves de API, próximos passos.
 - [`CLAUDE.md`](CLAUDE.md) — contexto e convenções do projeto para
   desenvolvimento assistido por IA.
 

@@ -6,7 +6,7 @@ import type { AIProvider } from "./types";
 export { AnthropicProvider } from "./anthropic";
 export { GoogleProvider } from "./google";
 export { OpenAIProvider } from "./openai";
-export type { AIProvider, RawFinding } from "./types";
+export type { AIProvider, RawFeedback, RawFinding } from "./types";
 
 export function getProvider(name: "anthropic" | "openai" | "google"): AIProvider {
   switch (name) {
