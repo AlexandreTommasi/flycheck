@@ -16,7 +16,7 @@
     "lint": "eslint packages/**/*.ts",
     "lint:fix": "eslint packages/**/*.ts --fix",
     "format": "prettier --write .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run build --workspace=@flycheck/core && npm run typecheck --workspaces --if-present",
     "prepare": "husky"
   },
   "lint-staged": {
