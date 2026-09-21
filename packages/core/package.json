@@ -10,7 +10,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "validate-triage": "tsx scripts/validate-triage.ts",
-    "test-analysis-real": "tsx scripts/test-analysis-real.ts"
+    "test-analysis-real": "tsx scripts/test-analysis-real.ts",
+    "test-feedback-real": "tsx scripts/test-feedback-real.ts"
   },
   "devDependencies": {
     "@types/babel__traverse": "^7.28.0",

@@ -1,16 +1,14 @@
 import * as vscode from "vscode";
-import { scanWorkspace, analyzeProject, AnthropicProvider, Finding } from "@flycheck/core";
+import * as fs from "fs";
+import {
+  scanWorkspace,
+  analyzeProject,
+  generateFeedback,
+  AnthropicProvider,
+  Finding,
+  EducationalFeedback,
+} from "@flycheck/core";
 
-/**
- * Registers the workspace scan command in VSCode.
- * Runs the Triage and Contextual Analysis agents from @flycheck/core
- * and prints the resulting findings to an output channel.
- *
- * NOTE: the Educational Feedback isn't wired in yet — still being built.. AnthropicProvider currently reads
- * ANTHROPIC_API_KEY from the environment — this must be replaced with
- * VSCode's SecretStorage once the BYOK flow is implemented in the
- * extension (see docs/flycheck-spec.md, BYOK section).
- */
 export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext): vscode.Disposable {
   const outputChannel = vscode.window.createOutputChannel("FlyCheck");
 
@@ -33,6 +31,9 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
 
       // Step 2: LLM-based analysis, using triage findings as context
       outputChannel.appendLine("Executando Agente de Análise Contextual...");
+      // NOTE: AnthropicProvider currently reads ANTHROPIC_API_KEY from the environment.
+      // This must be replaced with VSCode's SecretStorage once the BYOK flow is
+      // implemented (see docs/flycheck-spec.md, BYOK section).
       const provider = new AnthropicProvider();
       const analysisFindings: Finding[] = await analyzeProject(rootPath, triageFindings, provider);
       outputChannel.appendLine(
@@ -40,10 +41,53 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
       );
 
       const allFindings = [...triageFindings, ...analysisFindings];
+      outputChannel.appendLine(`Total de achados: ${allFindings.length}.`);
 
+      // Step 3: Educational Feedback — one LLM call per finding, run in parallel.
+      // Files that cannot be read are excluded from feedback generation to avoid
+      // grounding-free LLM responses. Their findings are still shown in the output.
+      outputChannel.appendLine("Executando Agente de Feedback Educativo...");
+      const { codeMap, unreadableFiles } = readCodeFiles(allFindings, outputChannel);
+      const findingsForFeedback = allFindings.filter((f) => !unreadableFiles.has(f.file));
+      const feedbacks: EducationalFeedback[] = await generateFeedback(
+        findingsForFeedback,
+        codeMap,
+        provider
+      );
+      outputChannel.appendLine(`Feedback gerado para ${feedbacks.length} achado(s).`);
+
+      // Build a lookup from findingId → feedback for the print loop below.
+      const feedbackById = new Map<string, EducationalFeedback>(
+        feedbacks.map((fb) => [fb.findingId, fb])
+      );
+
+      // Print results
       outputChannel.appendLine("");
-      outputChannel.appendLine(`Total: ${allFindings.length} achado(s).`);
-      outputChannel.appendLine(JSON.stringify(allFindings, null, 2));
+      outputChannel.appendLine("═".repeat(60));
+      outputChannel.appendLine("RESULTADO DA ANÁLISE FLYCHECK");
+      outputChannel.appendLine("═".repeat(60));
+
+      for (const finding of allFindings) {
+        const feedback = feedbackById.get(finding.id);
+        const fileName = finding.file.split(/[\\/]/).pop() ?? finding.file;
+
+        outputChannel.appendLine("");
+        outputChannel.appendLine(
+          `[${finding.severity.toUpperCase()}] ${fileName}:${finding.startLine}  (${finding.category})`
+        );
+        outputChannel.appendLine(`Descrição técnica: ${finding.technicalDescription}`);
+
+        if (feedback) {
+          outputChannel.appendLine("─".repeat(60));
+          outputChannel.appendLine(`O que está errado: ${feedback.whatIsWrong}`);
+          outputChannel.appendLine(`Por que importa: ${feedback.whyItMatters}`);
+          outputChannel.appendLine(`Consequência real: ${feedback.realWorldConsequence}`);
+          outputChannel.appendLine(`Pense nisso: ${feedback.socraticQuestion}`);
+          outputChannel.appendLine(`Sugestão: ${feedback.suggestedFix}`);
+        }
+
+        outputChannel.appendLine("─".repeat(60));
+      }
 
       vscode.window.showInformationMessage(
         `FlyCheck: análise concluída, ${allFindings.length} achado(s) encontrado(s).`
@@ -54,4 +98,34 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
       vscode.window.showErrorMessage(`FlyCheck: erro durante a análise — ${message}`);
     }
   });
+}
+
+interface CodeReadResult {
+  codeMap: Map<string, string>;
+  unreadableFiles: Set<string>;
+}
+
+function readCodeFiles(findings: Finding[], outputChannel: vscode.OutputChannel): CodeReadResult {
+  const codeMap = new Map<string, string>();
+  const unreadableFiles = new Set<string>();
+  const seen = new Set<string>();
+
+  for (const finding of findings) {
+    if (seen.has(finding.file)) {
+      continue;
+    }
+    seen.add(finding.file);
+    try {
+      codeMap.set(finding.file, fs.readFileSync(finding.file, "utf-8"));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      outputChannel.appendLine(
+        `[AVISO] Não foi possível ler o arquivo ${finding.file}, ` +
+          `achados desse arquivo serão pulados no feedback educativo: ${message}`
+      );
+      unreadableFiles.add(finding.file);
+    }
+  }
+
+  return { codeMap, unreadableFiles };
 }

@@ -14,6 +14,15 @@ export interface Finding {
   technicalDescription: string;
 }
 
+export interface EducationalFeedback {
+  findingId: string;
+  whatIsWrong: string;
+  whyItMatters: string;
+  realWorldConsequence: string;
+  socraticQuestion: string;
+  suggestedFix: string;
+}
+
 export function generateFindingId(file: string, startLine: number, category: string): string {
   return createHash("sha256").update(`${file}:${startLine}:${category}`).digest("hex").slice(0, 12);
 }

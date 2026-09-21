@@ -39,9 +39,9 @@ do VSCode — é uma biblioteca Node.js pura, testável de forma isolada.
 | `tsconfig.json`          | Configuração TypeScript do core. Estende `tsconfig.base.json` da raiz. |
 | `vitest.config.ts`       | Configuração do Vitest. Inclui `src/**/*.test.ts`, exclui `node_modules`, `dist` e `test-scenarios`. |
 | `.env.example`           | Template de variáveis de ambiente. Contém `ANTHROPIC_API_KEY`. Copiar para `.env` antes de rodar `test-analysis-real`. |
-| `src/index.ts`           | Ponto de entrada público do pacote. Re-exporta tudo de `types`, `triage`, `analysis` e `providers`. |
+| `src/index.ts`           | Ponto de entrada público do pacote. Re-exporta tudo de `types`, `triage`, `analysis`, `feedback` e `providers`. |
 | `src/index.test.ts`      | Smoke test do entrypoint: verifica que `scanWorkspace` e `generateFindingId` são funções exportadas. |
-| `src/types.ts`           | **Tipos centrais compartilhados por todos os agentes.** Ver seção abaixo. |
+| `src/types.ts`           | **Tipos centrais compartilhados por todos os agentes.** Exporta `Finding`, `TriageCategory`, `EducationalFeedback` e `generateFindingId`. Ver seção abaixo. |
 
 ---
 
@@ -113,6 +113,22 @@ Para detalhes ver [`docs/agentes/analise-contextual.md`](agentes/analise-context
 
 ---
 
+### `src/feedback/` — Agente de Feedback Educativo
+
+Terceiro agente do pipeline. **Usa LLM via sistema BYOK.** Converte achados
+técnicos em explicações didáticas para desenvolvedores sem formação técnica.
+
+| Arquivo        | O que faz |
+| -------------- | --------- |
+| `index.ts`     | **Ponto de entrada do agente.** Exporta `generateFeedback(findings, code, provider)`. Processa cada achado em paralelo com `Promise.all` — 1 chamada de LLM por achado. Retorna `EducationalFeedback[]` na mesma ordem dos achados de entrada. |
+| `prompt.ts`    | Exporta `buildFeedbackPrompt(finding, code)` e `extractCodeContext(code, startLine, endLine)`. Extrai um trecho de contexto ao redor do achado (±5 linhas, ou arquivo inteiro se ≤ 40 linhas). Monta prompt com calibração de tom e exemplos bom/ruim. |
+| `index.test.ts`| **5 testes.** Usa `FakeProvider` sem chamada real à API. Cobre: lista vazia → sem chamadas, mapeamento correto de `findingId`, múltiplos achados na ordem correta, processamento paralelo verificado por ordem de resolução de promises, código correto por arquivo, arquivo ausente no mapa usa string vazia. |
+| `README.md`    | Documentação técnica do agente: responsabilidade, interface pública, estratégia de chamadas, contrato de saída, integração no pipeline. |
+
+Para detalhes ver [`docs/agentes/feedback-educativo.md`](agentes/feedback-educativo.md).
+
+---
+
 ### `src/providers/` — Adaptadores de LLM (BYOK)
 
 Implementações do sistema Bring Your Own Key. Cada provider implementa a
@@ -121,11 +137,11 @@ cada fornecedor.
 
 | Arquivo         | O que faz |
 | --------------- | --------- |
-| `types.ts`      | Define as duas interfaces do sistema de providers: `AIProvider` (contrato que cada provider deve implementar — método `analyzeCode`) e `RawFinding` (formato bruto retornado pelo LLM antes de ser mapeado para `Finding`). |
-| `anthropic.ts`  | Implementa `AnthropicProvider`. Lê `ANTHROPIC_API_KEY` de `process.env` no momento da chamada (não no construtor — permite instanciar sem a chave, necessário para os testes). Usa tool use da Anthropic SDK com `tool_choice: { type: "any" }` para forçar a ferramenta `report_findings`. Garante JSON válido na saída. Modelo: `claude-haiku-4-5-20251001` (barato para desenvolvimento). |
-| `openai.ts`     | `OpenAIProvider` — placeholder. Lança erro `TODO` ao chamar `analyzeCode`. Será implementado com o SDK oficial `openai` lendo `OPENAI_API_KEY`. |
-| `google.ts`     | `GoogleProvider` — placeholder. Lança erro `TODO` ao chamar `analyzeCode`. Será implementado com `@google/generative-ai` lendo `GOOGLE_API_KEY`. |
-| `index.ts`      | Re-exporta `AnthropicProvider`, `OpenAIProvider`, `GoogleProvider`, `AIProvider`, `RawFinding`. Exporta `getProvider(name)` — factory function que recebe `"anthropic" \| "openai" \| "google"` e retorna a instância correspondente. |
+| `types.ts`      | Define as interfaces do sistema de providers: `AIProvider` (contrato com `analyzeCode` e `generateFeedback`), `RawFinding` (formato bruto da análise contextual) e `RawFeedback` (formato bruto do feedback educativo). |
+| `anthropic.ts`  | Implementa `AnthropicProvider`. Lê `ANTHROPIC_API_KEY` de `process.env` no momento da chamada. Usa tool use com `tool_choice: { type: "any" }` para `report_findings` (análise) e `provide_feedback` (feedback). Garante JSON válido na saída. Modelo: `claude-haiku-4-5-20251001`. |
+| `openai.ts`     | `OpenAIProvider` — placeholder. Lança erro `TODO` ao chamar `analyzeCode` ou `generateFeedback`. Será implementado com o SDK oficial `openai` lendo `OPENAI_API_KEY`. |
+| `google.ts`     | `GoogleProvider` — placeholder. Lança erro `TODO` ao chamar `analyzeCode` ou `generateFeedback`. Será implementado com `@google/generative-ai` lendo `GOOGLE_API_KEY`. |
+| `index.ts`      | Re-exporta `AnthropicProvider`, `OpenAIProvider`, `GoogleProvider`, `AIProvider`, `RawFinding`, `RawFeedback`. Exporta `getProvider(name)` — factory function que recebe `"anthropic" \| "openai" \| "google"` e retorna a instância correspondente. |
 
 ---
 
@@ -137,6 +153,7 @@ Não fazem parte da biblioteca publicada. Usados em desenvolvimento local.
 | ------------------------- | --------- |
 | `validate-triage.ts`      | Valida o Agente de Triagem contra os cenários de `test-scenarios/`. Dois modos: **cenários** (sem argumento) — compara resultado com o esperado (positivo/negativo) e imprime tabela; **scan livre** (`--path <dir>`) — varre qualquer pasta e imprime os achados. |
 | `test-analysis-real.ts`   | Teste manual do Agente de Análise Contextual contra a API real da Anthropic. Cria dois arquivos temporários com bugs sutis de lógica, roda `analyzeProject` e imprime os achados retornados. Requer `ANTHROPIC_API_KEY` no `.env`. **Não roda no CI.** |
+| `test-feedback-real.ts`   | Teste manual do Agente de Feedback Educativo contra a API real da Anthropic. Roda o pipeline completo (Triagem → Análise Contextual → Feedback Educativo) contra os fixtures `calculation.ts` e `data.ts` e imprime o feedback gerado para os 2 primeiros achados. Requer `ANTHROPIC_API_KEY` no `.env`. **Não roda no CI.** |
 
 ---
 
@@ -220,8 +237,8 @@ packages/extension/src/commands/scanWorkspace.ts
         │         └──► provider.analyzeCode(...)     ← src/providers/anthropic.ts
         │                   └──► Finding[] (origin: "analysis")
         │
-        └──► [futuro] educationalFeedback(allFindings, provider) ← src/feedback/index.ts
-                          └──► Finding[] (origin: "feedback")
+        └──► generateFeedback(allFindings, codeMap, provider) ← src/feedback/index.ts
+                          └──► EducationalFeedback[] (1 por achado, em paralelo)
 
 allFindings → extension:
   ├── FindingsDiagnostics.set(findings)   → painel Problems + sublinhados
@@ -234,6 +251,10 @@ allFindings → extension:
 > descrito acima está implementado no código, mas ainda não foi validado
 > rodando de fato (ver status em README.md). Antes de assumir que
 > funciona, rodar o comando manualmente contra um workspace de teste.
+>
+> **Nota (20/09):** o Agente de Feedback Educativo foi implementado e seus
+> testes automatizados passam. O script `test-feedback-real` valida o
+> pipeline completo contra API real.
 
 ---
 

@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Finding } from "../types";
 import { buildPrompt } from "../analysis/prompt";
-import type { AIProvider, RawFinding } from "./types";
+import { buildFeedbackPrompt } from "../feedback/prompt";
+import type { AIProvider, RawFeedback, RawFinding } from "./types";
 
 // TODO: switch to a more capable model (e.g. claude-sonnet-5) before final submission
 const MODEL = "claude-haiku-4-5-20251001";
@@ -51,6 +52,49 @@ const REPORT_FINDINGS_TOOL = {
   },
 };
 
+const PROVIDE_FEEDBACK_TOOL = {
+  name: "provide_feedback",
+  description:
+    "Provides educational feedback for a code problem, explaining it in plain language for someone with no formal programming background.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      whatIsWrong: {
+        type: "string",
+        description:
+          "Clear explanation of what the problem is, in plain language (no jargon without explanation)",
+      },
+      whyItMatters: {
+        type: "string",
+        description: "Why this problem matters and what could go wrong if left unfixed",
+      },
+      realWorldConsequence: {
+        type: "string",
+        description:
+          "A concrete, relatable real-world scenario showing the consequence of this problem",
+      },
+      socraticQuestion: {
+        type: "string",
+        description:
+          "A thought-provoking question that guides the developer to discover the solution themselves",
+      },
+      suggestedFix: {
+        type: "string",
+        description:
+          "A specific, actionable suggestion for fixing the problem in the actual code shown",
+      },
+    },
+    required: [
+      "whatIsWrong",
+      "whyItMatters",
+      "realWorldConsequence",
+      "socraticQuestion",
+      "suggestedFix",
+    ],
+    additionalProperties: false,
+  },
+};
+
 export class AnthropicProvider implements AIProvider {
   async analyzeCode(
     code: string,
@@ -83,5 +127,35 @@ export class AnthropicProvider implements AIProvider {
     }
 
     return [];
+  }
+
+  async generateFeedback(finding: Finding, code: string): Promise<RawFeedback> {
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+    if (!apiKey) {
+      throw new Error(
+        "ANTHROPIC_API_KEY is not set. Configure the environment variable before using AnthropicProvider."
+      );
+    }
+
+    const client = new Anthropic({ apiKey });
+    const prompt = buildFeedbackPrompt(finding, code);
+
+    const response = await client.messages.create({
+      model: MODEL,
+      max_tokens: 2048,
+      tools: [PROVIDE_FEEDBACK_TOOL],
+      tool_choice: { type: "any" },
+      messages: [{ role: "user", content: prompt }],
+    });
+
+    for (const block of response.content) {
+      if (block.type === "tool_use" && block.name === "provide_feedback") {
+        return block.input as RawFeedback;
+      }
+    }
+
+    throw new Error(
+      "[AnthropicProvider] generateFeedback: model did not call provide_feedback tool"
+    );
   }
 }
