@@ -35,7 +35,7 @@ do VSCode — é uma biblioteca Node.js pura, testável de forma isolada.
 
 | Arquivo / Pasta          | O que faz |
 | ------------------------ | --------- |
-| `package.json`           | Declara o pacote `@flycheck/core`. Define scripts: `test`, `build`, `validate-triage`, `test-analysis-real`. Lista dependências: `@anthropic-ai/sdk`, `@babel/*`, `@secretlint/*`, `fast-glob`. |
+| `package.json`           | Declara o pacote `@flycheck/core`. Define scripts: `test`, `build`, `check`, `validate-triage`, `test-analysis-real`, `test-feedback-real`. Lista dependências: `@anthropic-ai/sdk`, `@babel/*`, `@secretlint/*`, `fast-glob`. |
 | `tsconfig.json`          | Configuração TypeScript do core. Estende `tsconfig.base.json` da raiz. |
 | `vitest.config.ts`       | Configuração do Vitest. Inclui `src/**/*.test.ts`, exclui `node_modules`, `dist` e `test-scenarios`. |
 | `.env.example`           | Template de variáveis de ambiente. Contém `ANTHROPIC_API_KEY`. Copiar para `.env` antes de rodar `test-analysis-real`. |
@@ -107,7 +107,7 @@ sutis que análise estática não detecta.
 | -------------- | --------- |
 | `index.ts`     | **Ponto de entrada do agente.** Exporta `analyzeProject(rootPath, triageFindings, provider)`. Para cada arquivo: lê o conteúdo, filtra os achados da triagem que pertencem a esse arquivo, chama `provider.analyzeCode(code, fileTriageFindings, fileName)`, mapeia os `RawFinding[]` retornados para `Finding[]` com `origin: "analysis"` e id gerado. |
 | `prompt.ts`    | Exporta `buildPrompt(code, triageFindings, fileName)`. Monta o prompt enviado ao LLM: inclui o código completo, a lista de achados já encontrados pela triagem (para o modelo não repetir), e instruções para chamar `report_findings` com os problemas encontrados. |
-| `index.test.ts`| **7 testes.** Usa `FakeProvider` (implementa `AIProvider` sem chamada real à API) para testar: mapeamento correto para `Finding`, lista vazia, múltiplos arquivos, filtragem de achados por arquivo. Testa também `getProvider` para os 3 nomes. |
+| `index.test.ts`| **9 testes.** Usa `FakeProvider` (implementa `AIProvider` sem chamada real à API) para testar: mapeamento correto para `Finding`, lista vazia, múltiplos arquivos, filtragem de achados por arquivo. Testa também `getProvider` para os 3 nomes (incluindo verificação de que `OpenAIProvider` e `GoogleProvider` lançam erro `TODO` para `generateFeedback`). |
 
 Para detalhes ver [`docs/agentes/analise-contextual.md`](agentes/analise-contextual.md).
 
@@ -120,10 +120,9 @@ técnicos em explicações didáticas para desenvolvedores sem formação técni
 
 | Arquivo        | O que faz |
 | -------------- | --------- |
-| `index.ts`     | **Ponto de entrada do agente.** Exporta `generateFeedback(findings, code, provider)`. Processa cada achado em paralelo com `Promise.all` — 1 chamada de LLM por achado. Retorna `EducationalFeedback[]` na mesma ordem dos achados de entrada. |
+| `index.ts`     | **Ponto de entrada do agente.** Exporta `generateFeedback(findings, code, provider)`. Processa cada achado em paralelo com `Promise.allSettled` — 1 chamada de LLM por achado. Valida os 5 campos do retorno (não vazios, sem markup XML residual) e exclui feedbacks malformados com `console.warn`, sem derrubar os demais. Retorna `EducationalFeedback[]` na mesma ordem dos achados de entrada. |
 | `prompt.ts`    | Exporta `buildFeedbackPrompt(finding, code)` e `extractCodeContext(code, startLine, endLine)`. Extrai um trecho de contexto ao redor do achado (±5 linhas, ou arquivo inteiro se ≤ 40 linhas). Monta prompt com calibração de tom e exemplos bom/ruim. |
-| `index.test.ts`| **5 testes.** Usa `FakeProvider` sem chamada real à API. Cobre: lista vazia → sem chamadas, mapeamento correto de `findingId`, múltiplos achados na ordem correta, processamento paralelo verificado por ordem de resolução de promises, código correto por arquivo, arquivo ausente no mapa usa string vazia. |
-| `README.md`    | Documentação técnica do agente: responsabilidade, interface pública, estratégia de chamadas, contrato de saída, integração no pipeline. |
+| `index.test.ts`| **8 testes.** Usa `FakeProvider` sem chamada real à API. Cobre: lista vazia → sem chamadas, mapeamento correto de `findingId`, múltiplos achados na ordem correta, processamento paralelo verificado por ordem de resolução de promises, código correto por arquivo, arquivo ausente no mapa usa string vazia, provider que lança exceção em um achado (demais retornados), feedback com campo vazio ou markup suspeito (excluído sem afetar os demais). |
 
 Para detalhes ver [`docs/agentes/feedback-educativo.md`](agentes/feedback-educativo.md).
 
@@ -151,9 +150,11 @@ Não fazem parte da biblioteca publicada. Usados em desenvolvimento local.
 
 | Arquivo                   | O que faz |
 | ------------------------- | --------- |
+| `pipeline-runner.ts`      | Módulo compartilhado (não executável diretamente). Exporta `printFeedback`, `buildCodeMap` e `runPipeline` — lógica comum usada por `check.ts` e `test-feedback-real.ts`. |
+| `check.ts`                | **Comando oficial de uso real** (`npm run check`). Aceita pasta como argumento posicional ou pergunta interativamente via `readline` nativo (Enter = pasta atual). Roda o pipeline completo dos 3 agentes contra todos os achados, sem limite. Requer `ANTHROPIC_API_KEY`. |
 | `validate-triage.ts`      | Valida o Agente de Triagem contra os cenários de `test-scenarios/`. Dois modos: **cenários** (sem argumento) — compara resultado com o esperado (positivo/negativo) e imprime tabela; **scan livre** (`--path <dir>`) — varre qualquer pasta e imprime os achados. |
-| `test-analysis-real.ts`   | Teste manual do Agente de Análise Contextual contra a API real da Anthropic. Cria dois arquivos temporários com bugs sutis de lógica, roda `analyzeProject` e imprime os achados retornados. Requer `ANTHROPIC_API_KEY` no `.env`. **Não roda no CI.** |
-| `test-feedback-real.ts`   | Teste manual do Agente de Feedback Educativo contra a API real da Anthropic. Roda o pipeline completo (Triagem → Análise Contextual → Feedback Educativo) contra os fixtures `calculation.ts` e `data.ts` e imprime o feedback gerado para os 2 primeiros achados. Requer `ANTHROPIC_API_KEY` no `.env`. **Não roda no CI.** |
+| `test-analysis-real.ts`   | Teste manual do Agente de Análise Contextual contra a API real da Anthropic. Dois modos: fixtures internas (sem argumento) ou qualquer pasta (`--path <dir>`). Requer `ANTHROPIC_API_KEY` no `.env`. **Não roda no CI.** |
+| `test-feedback-real.ts`   | Teste manual do Agente de Feedback Educativo. Dois modos: **fixtures** (sem argumento) — smoke test com 2 achados; **scan livre** (`--path <dir>`) — pipeline completo contra qualquer pasta. Importa lógica de `pipeline-runner.ts`. Requer `ANTHROPIC_API_KEY`. **Não roda no CI.** |
 
 ---
 
@@ -194,7 +195,7 @@ lógica conectada ao `@flycheck/core`.
 | Arquivo / Pasta                           | O que faz |
 | ----------------------------------------- | --------- |
 | `src/extension.ts`                        | **Entry point da extensão.** Função `activate` chamada pelo VSCode ao ativar a extensão. Instancia `FindingsTreeProvider`, `FindingsDiagnostics` e `FlyDecorator` e registra o comando `flycheck.scanWorkspace`. |
-| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Conecta `scanWorkspace` (Triagem) e `analyzeProject` (Análise Contextual) do `@flycheck/core`, imprimindo os achados no `OutputChannel` "FlyCheck". Implementado, mas ainda não validado em execução real — falta confirmar que o pipeline roda ponta a ponta sem erro contra um workspace de teste. |
+| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Conecta o pipeline completo do `@flycheck/core`: `scanWorkspace` (Triagem) → `analyzeProject` (Análise Contextual) → `generateFeedback` (Feedback Educativo). Imprime achados com feedback completo no `OutputChannel` "FlyCheck". Arquivos ilegíveis são excluídos do feedback com aviso. Implementado, mas ainda não validado em execução real no VSCode. |
 | `src/decorations/flyDecorator.ts`         | `FlyDecorator` — gerencia as decorações visuais no editor. Responsável por renderizar a mosca e o destaque de linha nos trechos com achados. Usa `vscode.TextEditorDecorationType` com destaque na linha inteira e indicador na régua lateral direita. |
 | `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Gera os sublinhados ondulados nos arquivos, os badges com contagem de erros no Explorer e as entradas no painel de problemas. |
 | `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` da sidebar. Implementa `vscode.TreeDataProvider`. Hoje retorna lista vazia; quando conectado ao core, exibirá achados agrupados por arquivo. |
@@ -213,6 +214,8 @@ lógica conectada ao `@flycheck/core`.
 | `arquitetura-tecnica.md`                 | Este documento. Referência técnica de cada pasta e arquivo. |
 | `agentes/triagem.md`                     | Documentação técnica detalhada do Agente de Triagem: o que detecta, contrato de saída, dependências, como testar. |
 | `agentes/analise-contextual.md`          | Documentação técnica do Agente de Análise Contextual: interface, sistema de providers, tool use, como testar. |
+| `agentes/feedback-educativo.md`          | Documentação técnica do Agente de Feedback Educativo: contrato de saída, estratégia de chamadas paralelas, validação defensiva, contexto de código, como testar. |
+| `agentes/integracao-vscode.md`           | Documentação da integração com o VSCode: comando `flycheck.scanWorkspace`, pipeline completo dos 3 agentes, `npm run check`, como testar com F5, gestão provisória de chaves de API. |
 
 ---
 
@@ -247,14 +250,10 @@ allFindings → extension:
   └── FeedbackPanel.show(finding)         → explicação didática (webview)
 ```
 
-> **Nota (17/09):** o caminho Triagem → Análise Contextual → Output
-> descrito acima está implementado no código, mas ainda não foi validado
-> rodando de fato (ver status em README.md). Antes de assumir que
-> funciona, rodar o comando manualmente contra um workspace de teste.
->
-> **Nota (20/09):** o Agente de Feedback Educativo foi implementado e seus
-> testes automatizados passam. O script `test-feedback-real` valida o
-> pipeline completo contra API real.
+> **Nota:** o pipeline completo (Triagem → Análise Contextual → Feedback Educativo)
+> está implementado em `scanWorkspace.ts` e validado via `npm run check` contra
+> projetos reais. Ainda não foi validado rodando de fato dentro do VSCode via F5
+> — fazer isso antes de considerar a integração completa.
 
 ---
 

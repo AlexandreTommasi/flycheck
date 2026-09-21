@@ -47,11 +47,15 @@ Lista vazia retorna `[]` sem chamar o provider.
 
 ## Estratégia de chamadas
 
-**1 chamada de LLM por achado**, processadas **em paralelo** com `Promise.all`.
+**1 chamada de LLM por achado**, processadas **em paralelo** com `Promise.allSettled`.
 
 Cada achado recebe sua própria chamada isolada para manter o foco do modelo
 num único problema. Chamadas paralelas reduzem o tempo total de resposta sem
 risco de interferência, já que os achados são independentes entre si.
+
+`Promise.allSettled` (em vez de `Promise.all`) garante que uma falha em um
+achado não cancela os demais: feedbacks válidos são retornados normalmente,
+os falhos são registrados via `console.warn` e excluídos do resultado.
 
 ---
 
@@ -126,7 +130,7 @@ npm run test:core
 ```
 
 Os testes usam `FakeProvider` — implementação de `AIProvider` que retorna
-dados configuráveis sem chamar nenhuma API. Cobertura em `src/feedback/index.test.ts`:
+dados configuráveis sem chamar nenhuma API. Cobertura em `src/feedback/index.test.ts` (**8 testes**):
 
 - Lista vazia retorna `[]` sem chamar o provider
 - Um achado → `EducationalFeedback` com `findingId` correto e todos os campos mapeados
@@ -134,6 +138,8 @@ dados configuráveis sem chamar nenhuma API. Cobertura em `src/feedback/index.te
 - Processamento paralelo verificado: promises resolvidas fora de ordem, saída mantém ordem de entrada
 - Código correto do arquivo enviado para cada achado (sem cruzamento entre arquivos)
 - Arquivo ausente no mapa de código → usa string vazia (não lança exceção)
+- Provider lança exceção em um achado → achado excluído, demais feedbacks retornados normalmente (`Promise.allSettled`)
+- Feedback com campo vazio ou markup XML suspeito → achado excluído, demais retornados normalmente
 
 **Teste manual** (chama a API real da Anthropic):
 
@@ -186,7 +192,6 @@ const feedbacks = await generateFeedback(allFindings, codeMap, provider);
 ## Trabalho futuro
 
 - Implementar `generateFeedback` em `OpenAIProvider` e `GoogleProvider`
-- Conectar o agente ao comando `flycheck.scanWorkspace` da extensão VSCode (atualmente só Triagem + Análise estão conectadas — ver `docs/agentes/integracao-vscode.md`)
 - Suporte a geração de feedback em português além do inglês
 - Cache de feedback por `findingId` para evitar chamadas repetidas em sessões consecutivas
 - Trocar modelo para `claude-sonnet-5` antes da entrega final (atualmente usa `claude-haiku-4-5-20251001`)
