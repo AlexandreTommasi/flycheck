@@ -102,6 +102,40 @@ migração está registrada como tarefa no backlog de BYOK
 
 ---
 
+## Rodando o pipeline pelo terminal (npm run check)
+
+Para rodar o pipeline completo sem abrir o VSCode, use o comando oficial:
+
+```powershell
+cd packages/core
+npm run check
+```
+
+Isso pergunta interativamente qual pasta você quer analisar (aperte Enter para
+usar a pasta atual). Ou, se preferir pular a pergunta, passe a pasta direto:
+
+```powershell
+npm run check -- "caminho/da/pasta"
+```
+
+Exemplo contra os fixtures do próprio projeto:
+
+```powershell
+npm run check -- "test-scenarios"
+```
+
+Requer a variável `ANTHROPIC_API_KEY` configurada (no `.env` de `packages/core`
+ou exportada no terminal). Processa **todos** os achados encontrados, sem
+limite de quantidade — é o comportamento de produção, equivalente ao que roda
+dentro do VSCode.
+
+> **Diferença do `test-feedback-real`:** o `check` é o comando de uso real,
+> pensado para qualquer projeto. O `test-feedback-real` é um script de
+> desenvolvimento: sem `--path`, roda só contra fixtures fixas e limita a 2
+> achados para validação rápida.
+
+---
+
 ## Estado atual da extensão (scaffold)
 
 O restante da interface visual está scaffolded mas ainda sem lógica conectada:

@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "check": "tsx scripts/check.ts",
     "validate-triage": "tsx scripts/validate-triage.ts",
     "test-analysis-real": "tsx scripts/test-analysis-real.ts",
     "test-feedback-real": "tsx scripts/test-feedback-real.ts"
