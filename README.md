@@ -22,13 +22,12 @@ Software, INATEL).
 - ✅ **Agente de Feedback Educativo** implementado: converte achados técnicos
   em explicações didáticas (o que está errado, por que importa, consequência
   real, pergunta socrática, sugestão de correção). 1 chamada de LLM por
-  achado em paralelo. 6 testes automatizados passando. Total: 36 testes.
+  achado em paralelo. 8 testes automatizados passando. Total: 38 testes.
 - 🚧 **Integração mínima com o VSCode**: implementada, ainda não validada
   em execução. O comando `FlyCheck: Analisar Workspace` conecta o pipeline
-  real (Triagem + Análise Contextual) e imprime os achados no painel
-  Output ("FlyCheck"). O Agente de Feedback Educativo ainda não está
-  conectado ao comando. Ainda sem interface visual (badges, mosca, webview)
-  — só texto no console por enquanto.
+  completo (Triagem + Análise Contextual + Feedback Educativo) e imprime
+  os achados com feedback no painel Output ("FlyCheck"). Ainda sem
+  interface visual (badges, mosca, webview) — só texto no console por enquanto.
 - 🚧 **Extensão VSCode**: scaffold do restante (decorations, painel de
   diagnósticos, sidebar, webview) criado, mas ainda sem lógica conectada ao
   `@flycheck/core`.
@@ -124,11 +123,22 @@ cp .env.example .env          # preencha com sua chave
 npm run test-analysis-real
 ```
 
-Teste manual do Agente de Feedback Educativo (pipeline completo; requer `ANTHROPIC_API_KEY`):
+Comando oficial para rodar o pipeline completo contra qualquer pasta
+(requer `ANTHROPIC_API_KEY`):
 
 ```bash
 cd packages/core
-npm run test-feedback-real
+npm run check                          # pergunta interativamente qual pasta analisar
+npm run check -- "caminho/da/pasta"    # ou passe a pasta direto
+```
+
+Teste manual do Agente de Feedback Educativo — smoke test com fixtures fixas,
+ou pipeline completo contra um diretório real:
+
+```bash
+cd packages/core
+npm run test-feedback-real                       # smoke test: 2 achados nas fixtures
+npm run test-feedback-real -- --path "test-scenarios"  # todos os achados do diretório
 ```
 
 ## Qualidade de código
