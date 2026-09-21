@@ -185,7 +185,7 @@ describe("getProvider", () => {
       origin: "triage",
       technicalDescription: "d",
     };
-    await expect(provider.generateFeedback(stub, "")).rejects.toThrow("TODO");
+    await expect(provider.generateFeedback(stub, "", "pt-BR")).rejects.toThrow("TODO");
   });
 
   it("getProvider('google') throws TODO when generateFeedback is called", async () => {
@@ -200,6 +200,6 @@ describe("getProvider", () => {
       origin: "triage",
       technicalDescription: "d",
     };
-    await expect(provider.generateFeedback(stub, "")).rejects.toThrow("TODO");
+    await expect(provider.generateFeedback(stub, "", "pt-BR")).rejects.toThrow("TODO");
   });
 });

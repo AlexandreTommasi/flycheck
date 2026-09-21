@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { Finding } from "../types";
+import type { Finding, SupportedLanguage } from "../types";
 import { buildPrompt } from "../analysis/prompt";
 import { buildFeedbackPrompt } from "../feedback/prompt";
 import type { AIProvider, RawFeedback, RawFinding } from "./types";
@@ -129,7 +129,11 @@ export class AnthropicProvider implements AIProvider {
     return [];
   }
 
-  async generateFeedback(finding: Finding, code: string): Promise<RawFeedback> {
+  async generateFeedback(
+    finding: Finding,
+    code: string,
+    language: SupportedLanguage
+  ): Promise<RawFeedback> {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
       throw new Error(
@@ -138,7 +142,7 @@ export class AnthropicProvider implements AIProvider {
     }
 
     const client = new Anthropic({ apiKey });
-    const prompt = buildFeedbackPrompt(finding, code);
+    const prompt = buildFeedbackPrompt(finding, code, language);
 
     const response = await client.messages.create({
       model: MODEL,

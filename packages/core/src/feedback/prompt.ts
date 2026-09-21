@@ -1,4 +1,4 @@
-import type { Finding } from "../types";
+import type { Finding, SupportedLanguage } from "../types";
 
 // Context window around the problem: 5 lines before startLine and 5 lines after endLine.
 // If the total file is small (≤ 40 lines), the full file is used instead — extracting a
@@ -16,61 +16,84 @@ export function extractCodeContext(code: string, startLine: number, endLine: num
   return lines.slice(from, to).join("\n");
 }
 
-export function buildFeedbackPrompt(finding: Finding, code: string): string {
+export function buildFeedbackPrompt(
+  finding: Finding,
+  code: string,
+  language: SupportedLanguage = "pt-BR"
+): string {
+  if (language !== "pt-BR") {
+    throw new Error(
+      `[buildFeedbackPrompt] Language "${language}" is not supported yet. Only "pt-BR" is implemented.`
+    );
+  }
+
   const snippet = extractCodeContext(code, finding.startLine, finding.endLine);
   const fileName = finding.file.split(/[\\/]/).pop() ?? finding.file;
 
-  return `You are an educational coding assistant inside FlyCheck, a tool that helps people with NO formal programming background understand problems in their code. Your audience is someone learning to code (a beginner or "vibe coder") — not a professional engineer.
+  return `Você é um assistente educativo dentro do FlyCheck, uma ferramenta que ajuda pessoas SEM formação formal em programação a entenderem problemas no próprio código. Seu público é alguém aprendendo a programar (iniciante ou "vibe coder") — não um engenheiro profissional.
 
-## The problem to explain
+## O problema a explicar
 
-**File:** ${fileName}
-**Lines:** ${finding.startLine}–${finding.endLine}
-**Severity:** ${finding.severity}
-**Category:** ${finding.category}
-**Technical description:** ${finding.technicalDescription}
+**Arquivo:** ${fileName}
+**Linhas:** ${finding.startLine}–${finding.endLine}
+**Severidade:** ${finding.severity}
+**Categoria:** ${finding.category}
+**Descrição técnica:** ${finding.technicalDescription}
 
-## Relevant code
+## Código relevante
 
 \`\`\`typescript
 ${snippet}
 \`\`\`
 
-## Your task
+## Sua tarefa
 
-Call the \`provide_feedback\` tool with five fields explaining this specific problem. Guidelines for each field:
+Chame a ferramenta \`provide_feedback\` com cinco campos explicando **este problema específico**. Diretrizes para cada campo:
 
 ### whatIsWrong
-Explain what the problem is in plain language. Avoid unexplained jargon — if you must use a technical term, define it in the same sentence using an analogy. Be direct, not condescending. Focus only on the code shown above.
+Explique o problema em linguagem simples. Evite jargão sem explicação — se precisar usar um termo técnico, defina-o na mesma frase usando uma analogia. Seja direto, sem ser condescendente. Foque apenas no código mostrado acima.
 
 ### whyItMatters
-Explain why leaving this problem in the code is risky or harmful. Connect it to something the developer cares about: their users, their data, the app breaking, or their reputation.
+Explique por que deixar esse problema no código é arriscado ou prejudicial. Conecte ao que o desenvolvedor se importa: seus usuários, seus dados, o app quebrando ou sua reputação.
 
 ### realWorldConsequence
-Give ONE concrete, relatable scenario showing what could actually happen because of this problem. Be specific — name a plausible user action or attacker move that triggers the problem and what the result would be. Do not be alarmist, but do not downplay critical issues.
+Dê UM cenário concreto e relacionável mostrando o que poderia acontecer por causa desse problema. Seja específico — nomeie uma ação plausível de usuário ou movimento de atacante que dispara o problema e qual seria o resultado. Não seja alarmista, mas também não minimize problemas críticos.
 
 ### socraticQuestion
-Ask a question that genuinely makes the developer think about the ROOT CAUSE of the problem — not about the fix. The question should feel surprising or thought-provoking, not rhetorical. It should lead the developer to discover the solution themselves. Bad example: "Do you think you should validate user input?" Good example: "If a user typed -999 in the quantity field, what number would the receipt show?"
+Faça uma pergunta que genuinamente leve o desenvolvedor a pensar na CAUSA RAIZ do problema — não na correção. A pergunta deve parecer surpreendente ou instigante, não retórica. Deve levar o desenvolvedor a descobrir a solução por conta própria. Exemplo ruim: "Você acha que deveria validar a entrada do usuário?" Exemplo bom: "Se um usuário digitasse -999 no campo de quantidade, que número apareceria no recibo?"
 
 ### suggestedFix
-Give a specific, actionable suggestion grounded in the ACTUAL code shown above. Name the exact variable, function, or line involved. Do not suggest changes to code that is not present in the snippet. If the fix requires an import or a new function, mention it briefly, but keep the focus on the code that exists.
+Dê uma sugestão específica e acionável, fundamentada no CÓDIGO REAL mostrado acima. Nomeie a variável, função ou linha exata envolvida. Não sugira alterações em código que não aparece no trecho. Se a correção exigir um import ou nova função, mencione brevemente, mas mantenha o foco no código que existe.
 
-## Calibration examples
+## Calibração: exemplos de resposta
 
-GOOD whatIsWrong: "The \`amount\` variable is used in a calculation without first checking whether it is a valid positive number. In JavaScript, dividing by zero or using NaN (Not a Number) in arithmetic does not cause an error — it silently produces unexpected results like Infinity or NaN that spread through the rest of the calculation."
+**BOM whatIsWrong:** "A variável \`amount\` é usada em um cálculo sem antes verificar se é um número positivo válido. Em JavaScript, dividir por zero ou usar NaN (Not a Number — 'não é um número') em operações matemáticas não causa erro — produz resultados inesperados silenciosos como Infinity ou NaN que se propagam pelo restante do cálculo."
 
-BAD whatIsWrong: "There is a potential issue with input validation that could lead to problems in some edge cases and may require more robust error handling."
+**RUIM whatIsWrong:** "Há um problema potencial com a validação de entrada que pode levar a problemas em alguns casos extremos e pode exigir tratamento de erros mais robusto."
 
-GOOD socraticQuestion: "If someone typed their name instead of a number in the price field, what value would \`parseFloat('Alice')\` return — and what would happen to the total?"
+**BOA socraticQuestion:** "Se alguém digitasse o próprio nome no campo de preço, que valor \`parseFloat('Alice')\` retornaria — e o que aconteceria com o total?"
 
-BAD socraticQuestion: "Have you considered what happens with invalid input?"
+**RUIM socraticQuestion:** "Você já considerou o que acontece com entrada inválida?"
 
-## Important constraints
+## Restrições importantes
 
-- Write for someone who may not know what a "buffer", "race condition", or "injection" is — use analogies when these concepts are needed.
-- Do not use alarmist language ("This is a DISASTER", "CRITICAL vulnerability"). State the facts clearly.
-- Do not invent behavior from libraries or APIs that are not shown in the snippet.
-- Keep each field focused and concise — 2 to 4 sentences is usually right.
+### Sobre o modelo de execução JavaScript/Node.js
+JavaScript (e Node.js) é **single-threaded** — não existem threads paralelas acessando memória ao mesmo tempo. Não mencione "race condition" por acesso simultâneo a variáveis a menos que o código mostre explicitamente padrões assíncronos com \`async/await\`, \`setTimeout\`, \`setInterval\` ou callbacks que possam causar reentrada assíncrona. Baseie-se só no que o código mostra.
 
-Call \`provide_feedback\` now.`;
+### Sobre aderência ao código mostrado
+Não invente comportamento de bibliotecas ou APIs que não aparecem no trecho. Se uma função não está definida no snippet, não assuma como ela funciona internamente. Se o contexto é limitado, descreva o que é visível, não o que imagina existir fora do trecho.
+
+### Sobre o nível de severidade
+O campo \`severity\` já foi determinado pelo sistema de análise. Calibre o tom e a urgência da sua explicação de acordo:
+- **critical**: problema que pode ser explorado por um atacante ou que causa perda/corrupção de dados. Seja claro sobre o risco real, sem catastrofismo.
+- **important**: quebra a confiabilidade do app ou produz comportamento incorreto em condições plausíveis. Explique o cenário concreto em que a falha ocorre.
+- **suggestion**: padrão que pode gerar confusão ou bugs sutis futuramente, mas não quebra o comportamento atual. Seja encorajador, não alarmista.
+
+### Sobre o público-alvo
+- Escreva para quem pode não saber o que é "buffer", "injeção de SQL" ou "autenticação" — use analogias quando esses conceitos forem necessários.
+- Não mencione padrões arquiteturais avançados (SOLID, microsserviços, design patterns) que o público não conseguiria aplicar imediatamente ao código em questão.
+- Não use linguagem alarmista ("Isso é um DESASTRE", "vulnerabilidade GRAVÍSSIMA"). Exponha os fatos com clareza.
+- Escreva todos os campos em português brasileiro. Os nomes dos campos (whatIsWrong, whyItMatters, etc.) são propriedades técnicas do schema e ficam em inglês — apenas o conteúdo que você gera deve estar em português.
+
+Chame \`provide_feedback\` agora.`;
 }

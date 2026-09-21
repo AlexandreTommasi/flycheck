@@ -1,4 +1,4 @@
-import type { EducationalFeedback, Finding } from "../types";
+import type { EducationalFeedback, Finding, SupportedLanguage } from "../types";
 import type { AIProvider, RawFeedback } from "../providers/types";
 
 // Matches XML close-tags without a space after "</" (e.g. "</socraticQuestion>", "</anraticQuestion>")
@@ -27,7 +27,8 @@ function isValidRawFeedback(raw: unknown): raw is RawFeedback {
 export async function generateFeedback(
   findings: Finding[],
   code: Map<string, string>,
-  provider: AIProvider
+  provider: AIProvider,
+  language: SupportedLanguage = "pt-BR"
 ): Promise<EducationalFeedback[]> {
   if (findings.length === 0) {
     return [];
@@ -36,7 +37,7 @@ export async function generateFeedback(
   const settled = await Promise.allSettled(
     findings.map(async (finding): Promise<EducationalFeedback> => {
       const fileCode = code.get(finding.file) ?? "";
-      const raw = await provider.generateFeedback(finding, fileCode);
+      const raw = await provider.generateFeedback(finding, fileCode, language);
 
       if (!isValidRawFeedback(raw)) {
         throw new Error(

@@ -1,5 +1,7 @@
 import { createHash } from "crypto";
 
+export type SupportedLanguage = "pt-BR";
+
 export type TriageCategory =
   "exposed-secret" | "dangerous-eval" | "sql-injection" | "unsafe-innerHTML" | "tls-disabled";
 

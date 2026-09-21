@@ -1,4 +1,4 @@
-import type { Finding } from "../types";
+import type { Finding, SupportedLanguage } from "../types";
 
 export interface RawFinding {
   startLine: number;
@@ -18,5 +18,9 @@ export interface RawFeedback {
 
 export interface AIProvider {
   analyzeCode(code: string, triageFindings: Finding[], fileName: string): Promise<RawFinding[]>;
-  generateFeedback(finding: Finding, code: string): Promise<RawFeedback>;
+  generateFeedback(
+    finding: Finding,
+    code: string,
+    language: SupportedLanguage
+  ): Promise<RawFeedback>;
 }

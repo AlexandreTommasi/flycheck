@@ -31,7 +31,8 @@ Para cada achado, o agente gera cinco campos:
 export async function generateFeedback(
   findings: Finding[],
   code: Map<string, string>,
-  provider: AIProvider
+  provider: AIProvider,
+  language: SupportedLanguage = "pt-BR"
 ): Promise<EducationalFeedback[]>
 ```
 
@@ -39,6 +40,7 @@ export async function generateFeedback(
 - `findings` — lista de achados a processar (origem triage, analysis ou ambas)
 - `code` — mapa de `filePath → conteúdo` dos arquivos (necessário para extrair o snippet de contexto)
 - `provider` — implementação de `AIProvider` (BYOK)
+- `language` — idioma do feedback gerado (padrão: `"pt-BR"`). Tipo `SupportedLanguage` em `types.ts`.
 
 **Retorno:** uma lista de `EducationalFeedback` na **mesma ordem** dos achados de entrada.
 Lista vazia retorna `[]` sem chamar o provider.
@@ -73,6 +75,30 @@ com economia de tokens (e foco na explicação certa).
 
 ---
 
+## Suporte a idiomas
+
+O campo `language: SupportedLanguage` controla o idioma do feedback gerado pelo modelo.
+Segue o mesmo padrão BYOK: a interface define o contrato, cada provider implementa
+quando suportado, e lança erro descritivo para idiomas não implementados.
+
+```typescript
+// packages/core/src/types.ts
+type SupportedLanguage = "pt-BR";
+// Novos idiomas serão adicionados aqui — cada provider lança erro até implementar.
+```
+
+**Estado atual:**
+
+| Idioma | Status |
+| ------ | ------ |
+| `"pt-BR"` | ✅ implementado em `AnthropicProvider` |
+
+O prompt enviado ao modelo é inteiramente em português brasileiro. Os nomes dos campos
+do schema (`whatIsWrong`, `whyItMatters`, etc.) ficam em inglês por convenção de código;
+o conteúdo gerado pelo modelo é em português.
+
+---
+
 ## Sistema de providers (BYOK)
 
 O método `generateFeedback` foi adicionado à interface `AIProvider`:
@@ -81,7 +107,7 @@ O método `generateFeedback` foi adicionado à interface `AIProvider`:
 // packages/core/src/providers/types.ts
 interface AIProvider {
   analyzeCode(code: string, triageFindings: Finding[], fileName: string): Promise<RawFinding[]>;
-  generateFeedback(finding: Finding, code: string): Promise<RawFeedback>;
+  generateFeedback(finding: Finding, code: string, language: SupportedLanguage): Promise<RawFeedback>;
 }
 ```
 
@@ -192,6 +218,6 @@ const feedbacks = await generateFeedback(allFindings, codeMap, provider);
 ## Trabalho futuro
 
 - Implementar `generateFeedback` em `OpenAIProvider` e `GoogleProvider`
-- Suporte a geração de feedback em português além do inglês
+- Adicionar `"en-US"` a `SupportedLanguage` e implementar prompt em inglês (arquitetura já pronta)
 - Cache de feedback por `findingId` para evitar chamadas repetidas em sessões consecutivas
 - Trocar modelo para `claude-sonnet-5` antes da entrega final (atualmente usa `claude-haiku-4-5-20251001`)

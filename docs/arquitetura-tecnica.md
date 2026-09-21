@@ -41,13 +41,20 @@ do VSCode — é uma biblioteca Node.js pura, testável de forma isolada.
 | `.env.example`           | Template de variáveis de ambiente. Contém `ANTHROPIC_API_KEY`. Copiar para `.env` antes de rodar `test-analysis-real`. |
 | `src/index.ts`           | Ponto de entrada público do pacote. Re-exporta tudo de `types`, `triage`, `analysis`, `feedback` e `providers`. |
 | `src/index.test.ts`      | Smoke test do entrypoint: verifica que `scanWorkspace` e `generateFindingId` são funções exportadas. |
-| `src/types.ts`           | **Tipos centrais compartilhados por todos os agentes.** Exporta `Finding`, `TriageCategory`, `EducationalFeedback` e `generateFindingId`. Ver seção abaixo. |
+| `src/types.ts`           | **Tipos centrais compartilhados por todos os agentes.** Exporta `Finding`, `TriageCategory`, `EducationalFeedback`, `SupportedLanguage` e `generateFindingId`. Ver seção abaixo. |
 
 ---
 
 ### `src/types.ts` — Tipos centrais
 
-Contém os três exports usados em todo o pipeline:
+Contém os exports usados em todo o pipeline:
+
+```typescript
+type SupportedLanguage = "pt-BR";
+// Novos idiomas adicionados aqui; cada provider lança erro até implementar.
+```
+Controla o idioma do feedback gerado pelo Agente de Feedback Educativo.
+Mesmo padrão BYOK: interface define o contrato, providers implementam individualmente.
 
 ```typescript
 type TriageCategory =
