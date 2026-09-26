@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Finding, SupportedLanguage } from "../types";
 import { buildPrompt } from "../analysis/prompt";
 import { buildFeedbackPrompt } from "../feedback/prompt";
+import { MalformedResponseError, TruncatedResponseError } from "./errors";
 import type { AIProvider, RawFeedback, RawFinding } from "./types";
 
 // TODO: switch to a more capable model (e.g. claude-sonnet-5) before final submission
@@ -152,12 +153,21 @@ export class AnthropicProvider implements AIProvider {
       messages: [{ role: "user", content: prompt }],
     });
 
+    const errorContext = {
+      findingId: finding.id,
+      category: finding.category,
+      file: finding.file,
+    };
+
     // Detect truncation before inspecting the content: a "max_tokens" stop_reason means
     // the tool call was cut mid-stream and the input object will be partial/corrupt.
+    // The partial content is kept so the logging layer can record what the model
+    // managed to produce before the cut — that is what makes the failure debuggable.
     if (response.stop_reason === "max_tokens") {
-      throw new Error(
-        `[AnthropicProvider] generateFeedback truncated by max_tokens for finding ${finding.id} ` +
-          `(${finding.category} at ${finding.file}:${finding.startLine})`
+      throw new TruncatedResponseError(
+        errorContext,
+        response.stop_reason,
+        JSON.stringify(response.content)
       );
     }
 
@@ -167,8 +177,10 @@ export class AnthropicProvider implements AIProvider {
       }
     }
 
-    throw new Error(
-      "[AnthropicProvider] generateFeedback: model did not call provide_feedback tool"
+    throw new MalformedResponseError(
+      errorContext,
+      "[AnthropicProvider] generateFeedback: model did not call provide_feedback tool",
+      JSON.stringify(response.content)
     );
   }
 }

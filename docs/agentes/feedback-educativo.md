@@ -2,7 +2,7 @@
 
 **Tipo:** LLM (usa modelo de linguagem)
 **Pacote:** `packages/core/src/feedback/`
-**Ponto de entrada:** `generateFeedback(findings, code, provider): Promise<EducationalFeedback[]>`
+**Ponto de entrada:** `generateFeedback(findings, code, provider, language?, onError?): Promise<EducationalFeedback[]>`
 
 ---
 
@@ -32,7 +32,8 @@ export async function generateFeedback(
   findings: Finding[],
   code: Map<string, string>,
   provider: AIProvider,
-  language: SupportedLanguage = "pt-BR"
+  language: SupportedLanguage = "pt-BR",
+  onError?: ErrorReporter
 ): Promise<EducationalFeedback[]>
 ```
 
@@ -41,6 +42,12 @@ export async function generateFeedback(
 - `code` — mapa de `filePath → conteúdo` dos arquivos (necessário para extrair o snippet de contexto)
 - `provider` — implementação de `AIProvider` (BYOK)
 - `language` — idioma do feedback gerado (padrão: `"pt-BR"`). Tipo `SupportedLanguage` em `types.ts`.
+- `onError` — callback opcional chamado a cada achado descartado (ver
+  [Reporte de erros](#reporte-de-erros)). Omitir não muda o comportamento: o
+  agente continua avisando no `console.warn` e seguindo com os demais achados.
+
+O agente também exporta `findInvalidFields(raw): string[]`, usado internamente
+pela validação e testável isoladamente.
 
 **Retorno:** uma lista de `EducationalFeedback` na **mesma ordem** dos achados de entrada.
 Lista vazia retorna `[]` sem chamar o provider.
@@ -58,6 +65,28 @@ risco de interferência, já que os achados são independentes entre si.
 `Promise.allSettled` (em vez de `Promise.all`) garante que uma falha em um
 achado não cancela os demais: feedbacks válidos são retornados normalmente,
 os falhos são registrados via `console.warn` e excluídos do resultado.
+
+---
+
+## Reporte de erros
+
+Um achado descartado é reportado duas vezes, de propósito: no `console.warn`,
+para quem está olhando a saída na hora, e no callback `onError`, para que o
+problema sobreviva à execução. O agente **não escreve em disco** — quem injeta
+o `onError` (o orquestrador) é que grava em `logs/errors.jsonl`. Ver
+[`docs/sistema-de-logs.md`](../sistema-de-logs.md).
+
+Cada descarte é classificado num dos três tipos:
+
+| `errorType` | Quando | Campos próprios |
+| ----------- | ------ | --------------- |
+| `truncation` | O provider lançou `TruncatedResponseError` (`stop_reason: "max_tokens"`) | `stopReason`, `rawResponse` com o conteúdo parcial |
+| `validation` | A resposta chegou inteira mas reprovou na validação dos 5 campos, ou o modelo não chamou a tool (`MalformedResponseError`) | `invalidFields`, `rawResponse` com o objeto cru |
+| `api-exception` | Qualquer outra exceção do provider (rede, auth, rate limit) | `provider`, `stack` (3 primeiras linhas) |
+
+`invalidFields` é o que torna um problema de prompt acionável: em vez de
+"o achado X foi excluído", o log mostra que `suggestedFix` vem vazio
+sistematicamente numa certa categoria.
 
 ---
 
@@ -156,7 +185,7 @@ npm run test:core
 ```
 
 Os testes usam `FakeProvider` — implementação de `AIProvider` que retorna
-dados configuráveis sem chamar nenhuma API. Cobertura em `src/feedback/index.test.ts` (**8 testes**):
+dados configuráveis sem chamar nenhuma API. Cobertura em `src/feedback/index.test.ts` (**18 testes**):
 
 - Lista vazia retorna `[]` sem chamar o provider
 - Um achado → `EducationalFeedback` com `findingId` correto e todos os campos mapeados
@@ -166,6 +195,10 @@ dados configuráveis sem chamar nenhuma API. Cobertura em `src/feedback/index.te
 - Arquivo ausente no mapa de código → usa string vazia (não lança exceção)
 - Provider lança exceção em um achado → achado excluído, demais feedbacks retornados normalmente (`Promise.allSettled`)
 - Feedback com campo vazio ou markup XML suspeito → achado excluído, demais retornados normalmente
+- `findInvalidFields` isolado: resposta válida, campo vazio, markup suspeito em vários campos, resposta que nem é objeto
+- Reporte de erro: `truncation` preserva o conteúdo parcial; `validation` lista os `invalidFields`; resposta malformada vira `validation`; qualquer outra exceção vira `api-exception` com stack de 3 linhas
+- Um evento por achado falho, nenhum para os bem-sucedidos
+- Sem `onError`, o comportamento é idêntico ao anterior
 
 **Teste manual** (chama a API real da Anthropic):
 

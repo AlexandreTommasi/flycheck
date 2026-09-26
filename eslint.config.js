@@ -20,6 +20,7 @@ module.exports = [
         Buffer: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",
+        __dirname: "readonly",
       },
     },
     plugins: {

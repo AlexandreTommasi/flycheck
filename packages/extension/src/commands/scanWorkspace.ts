@@ -1,9 +1,12 @@
 import * as vscode from "vscode";
 import * as fs from "fs";
+import * as path from "path";
 import {
   scanWorkspace,
+  findFiles,
   analyzeProject,
   generateFeedback,
+  createRunLogger,
   AnthropicProvider,
   Finding,
   EducationalFeedback,
@@ -23,7 +26,14 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
     outputChannel.show();
     outputChannel.appendLine("FlyCheck: iniciando análise...");
 
+    // Only the folder NAME is logged — never the absolute path, which would
+    // record the personal directory layout of whoever ran the analysis.
+    const logger = createRunLogger({ targetPath: path.basename(rootPath) });
+    outputChannel.appendLine(`runId desta execução: ${logger.runId}`);
+
     try {
+      const totalFiles = (await findFiles(rootPath)).length;
+
       // Step 1: deterministic scan (no LLM) for secrets and dangerous patterns
       outputChannel.appendLine("Executando Agente de Triagem...");
       const triageFindings: Finding[] = await scanWorkspace(rootPath);
@@ -35,7 +45,12 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
       // This must be replaced with VSCode's SecretStorage once the BYOK flow is
       // implemented (see docs/flycheck-spec.md, BYOK section).
       const provider = new AnthropicProvider();
-      const analysisFindings: Finding[] = await analyzeProject(rootPath, triageFindings, provider);
+      const analysisFindings: Finding[] = await analyzeProject(
+        rootPath,
+        triageFindings,
+        provider,
+        logger.reportError
+      );
       outputChannel.appendLine(
         `Análise Contextual concluída: ${analysisFindings.length} achado(s).`
       );
@@ -52,9 +67,20 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
       const feedbacks: EducationalFeedback[] = await generateFeedback(
         findingsForFeedback,
         codeMap,
-        provider
+        provider,
+        "pt-BR",
+        logger.reportError
       );
       outputChannel.appendLine(`Feedback gerado para ${feedbacks.length} achado(s).`);
+
+      logger.finish({
+        totalFiles,
+        triageFindings: triageFindings.length,
+        analysisFindings: analysisFindings.length,
+        feedbacksGenerated: feedbacks.length,
+        feedbacksExcluded: findingsForFeedback.length - feedbacks.length,
+        findings: allFindings,
+      });
 
       // Build a lookup from findingId → feedback for the print loop below.
       const feedbackById = new Map<string, EducationalFeedback>(
@@ -109,6 +135,17 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      // The analysis aborted. Record it before surfacing it, so a failure nobody
+      // was watching still leaves a trace in errors.jsonl.
+      logger.reportError({
+        errorType: "api-exception",
+        provider: "anthropic",
+        message,
+        stack:
+          error instanceof Error && error.stack
+            ? error.stack.split("\n").slice(0, 3).join("\n")
+            : undefined,
+      });
       outputChannel.appendLine(`Erro durante a análise: ${message}`);
       vscode.window.showErrorMessage(`FlyCheck: erro durante a análise — ${message}`);
     }

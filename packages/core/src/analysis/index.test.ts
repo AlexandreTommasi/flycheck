@@ -3,6 +3,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Finding } from "../types";
+import type { ReportedError } from "../logging/types";
 import type { AIProvider, RawFeedback, RawFinding } from "../providers/types";
 import { getProvider } from "../providers";
 import { analyzeProject } from "./index";
@@ -147,6 +148,37 @@ describe("analyzeProject", () => {
 
     expect(receivedByFile[filePathA]).toHaveLength(1);
     expect(receivedByFile[filePathA]![0]!.category).toBe("dangerous-eval");
+  });
+
+  it("reports a provider failure as an api-exception and still rethrows it", async () => {
+    writeFile("app.ts", "const x = 1;");
+    const events: ReportedError[] = [];
+
+    class TimeoutProvider implements AIProvider {
+      async analyzeCode(): Promise<RawFinding[]> {
+        throw new Error("Request timed out after 30000ms");
+      }
+      async generateFeedback(): Promise<RawFeedback> {
+        throw new Error("not used");
+      }
+    }
+
+    await expect(
+      analyzeProject(tempDir, [], new TimeoutProvider(), (event) => events.push(event))
+    ).rejects.toThrow("Request timed out");
+
+    expect(events).toHaveLength(1);
+    const event = events[0] as { errorType: string; provider: string; stack?: string };
+    expect(event.errorType).toBe("api-exception");
+    expect(event.provider).toBe("timeout");
+    expect(event.stack!.split("\n")).toHaveLength(3);
+  });
+
+  it("does not require an error reporter", async () => {
+    writeFile("app.ts", "const x = 1;");
+
+    const provider = new FakeProvider([]);
+    await expect(analyzeProject(tempDir, [], provider)).resolves.toEqual([]);
   });
 });
 

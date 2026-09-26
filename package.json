@@ -13,6 +13,7 @@
     "test:core": "npm run test --workspace=@flycheck/core",
     "test:core:watch": "npm run test:watch --workspace=@flycheck/core",
     "test:core:coverage": "npm run test:coverage --workspace=@flycheck/core",
+    "log-summary": "npm run log-summary --workspace=@flycheck/core",
     "lint": "eslint packages/**/*.ts",
     "lint:fix": "eslint packages/**/*.ts --fix",
     "format": "prettier --write .",
