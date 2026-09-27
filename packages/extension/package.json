@@ -58,8 +58,8 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "watch": "tsc -w",
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "echo \"no tests yet\" && exit 0"
   },
@@ -68,6 +68,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.4.1",
-    "@types/vscode": "^1.85.0"
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.28.2"
   }
 }
