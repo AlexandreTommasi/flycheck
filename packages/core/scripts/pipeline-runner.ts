@@ -5,10 +5,12 @@
 
 import "dotenv/config";
 import { readFileSync, existsSync } from "fs";
+import * as path from "path";
 import { AnthropicProvider } from "../src/providers/anthropic";
-import { scanWorkspace } from "../src/triage/index";
+import { scanWorkspace, findFiles } from "../src/triage/index";
 import { analyzeProject } from "../src/analysis/index";
 import { generateFeedback } from "../src/feedback/index";
+import { createRunLogger } from "../src/logging/runLogger";
 import type { Finding, EducationalFeedback } from "../src/types";
 
 export function printFeedback(finding: Finding, feedback: EducationalFeedback) {
@@ -41,12 +43,24 @@ export function buildCodeMap(findings: Finding[]): Map<string, string> {
 export async function runPipeline(targetDir: string, label: string, maxFindings: number | null) {
   const provider = new AnthropicProvider();
 
+  // Only the folder NAME goes in the log — never the absolute path, which would
+  // record the personal directory layout of whoever ran the analysis.
+  const logger = createRunLogger({ targetPath: path.basename(targetDir), rootPath: targetDir });
+  console.log(`\nrunId desta execução: ${logger.runId}`);
+
+  const totalFiles = (await findFiles(targetDir)).length;
+
   console.log(`\nStep 1: Running Triage Agent against ${label}...`);
   const triageFindings = await scanWorkspace(targetDir);
   console.log(`  → ${triageFindings.length} triage finding(s)`);
 
   console.log("Step 2: Running Contextual Analysis Agent...");
-  const analysisFindings = await analyzeProject(targetDir, triageFindings, provider);
+  const analysisFindings = await analyzeProject(
+    targetDir,
+    triageFindings,
+    provider,
+    logger.reportError
+  );
   console.log(`  → ${analysisFindings.length} analysis finding(s)`);
 
   const allFindings = [...triageFindings, ...analysisFindings];
@@ -54,6 +68,14 @@ export async function runPipeline(targetDir: string, label: string, maxFindings:
 
   if (allFindings.length === 0) {
     console.log("No findings to generate feedback for.");
+    logger.finish({
+      totalFiles,
+      triageFindings: triageFindings.length,
+      analysisFindings: analysisFindings.length,
+      feedbacksGenerated: 0,
+      feedbacksExcluded: 0,
+      findings: allFindings,
+    });
     return;
   }
 
@@ -65,7 +87,13 @@ export async function runPipeline(targetDir: string, label: string, maxFindings:
   );
 
   const codeMap = buildCodeMap(findingsToProcess);
-  const feedbacks = await generateFeedback(findingsToProcess, codeMap, provider);
+  const feedbacks = await generateFeedback(
+    findingsToProcess,
+    codeMap,
+    provider,
+    "pt-BR",
+    logger.reportError
+  );
 
   const feedbackById = new Map(feedbacks.map((fb) => [fb.findingId, fb]));
 
@@ -85,8 +113,21 @@ export async function runPipeline(targetDir: string, label: string, maxFindings:
     }
   }
 
+  const summary = logger.finish({
+    totalFiles,
+    triageFindings: triageFindings.length,
+    analysisFindings: analysisFindings.length,
+    feedbacksGenerated: feedbacks.length,
+    feedbacksExcluded: findingsToProcess.length - feedbacks.length,
+    findings: allFindings,
+  });
+
   console.log(`\n${"═".repeat(70)}`);
   console.log(
     `\nDone. ${feedbacks.length}/${findingsToProcess.length} feedback(s) gerado(s) com sucesso.`
+  );
+  console.log(
+    `Execução ${summary.runId} registrada em logs/runs.jsonl (${summary.durationMs}ms).` +
+      ` Rode "npm run log-summary" para ver o agregado.`
   );
 }

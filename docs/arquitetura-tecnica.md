@@ -39,7 +39,8 @@ do VSCode — é uma biblioteca Node.js pura, testável de forma isolada.
 | `tsconfig.json`          | Configuração TypeScript do core. Estende `tsconfig.base.json` da raiz. |
 | `vitest.config.ts`       | Configuração do Vitest. Inclui `src/**/*.test.ts`, exclui `node_modules`, `dist` e `test-scenarios`. |
 | `.env.example`           | Template de variáveis de ambiente. Contém `ANTHROPIC_API_KEY`. Copiar para `.env` antes de rodar `test-analysis-real`. |
-| `src/index.ts`           | Ponto de entrada público do pacote. Re-exporta tudo de `types`, `triage`, `analysis`, `feedback` e `providers`. |
+| `src/index.ts`           | Ponto de entrada público do pacote. Re-exporta tudo de `types`, `triage`, `analysis`, `feedback`, `providers` e `logging`. |
+| `logs/`                  | **Não versionado** (`.gitignore`). Gerado em tempo de execução: `runs.jsonl` (resumo por execução) e `errors.jsonl` (erros detalhados). Ver [`docs/sistema-de-logs.md`](sistema-de-logs.md). |
 | `src/index.test.ts`      | Smoke test do entrypoint: verifica que `scanWorkspace` e `generateFindingId` são funções exportadas. |
 | `src/types.ts`           | **Tipos centrais compartilhados por todos os agentes.** Exporta `Finding`, `TriageCategory`, `EducationalFeedback`, `SupportedLanguage` e `generateFindingId`. Ver seção abaixo. |
 
@@ -95,7 +96,7 @@ que podem ser identificados com certeza por análise estática (AST + regex).
 
 | Arquivo               | O que faz |
 | --------------------- | --------- |
-| `index.ts`            | **Ponto de entrada do agente.** Exporta `scanWorkspace(rootPath)`. Chama `findFiles`, depois para cada arquivo executa `detectSecrets` e `detectDangerousPatterns` em paralelo (`Promise.all`). Achata e retorna o resultado. |
+| `index.ts`            | **Ponto de entrada do agente.** Exporta `scanWorkspace(rootPath)` e re-exporta `findFiles` (usado pelos orquestradores para contar `totalFiles` no log da execução). Chama `findFiles`, depois para cada arquivo executa `detectSecrets` e `detectDangerousPatterns` em paralelo (`Promise.all`). Achata e retorna o resultado. |
 | `files.ts`            | Exporta `findFiles(rootPath)`. Usa `fast-glob` para descobrir arquivos `*.{js,ts,jsx,tsx}` no workspace, ignorando `node_modules`, `dist`, `out` e arquivos de teste (`*.test.*`, `*.spec.*`). Retorna caminhos absolutos com barras normais `/` (comportamento do fast-glob no Windows). |
 | `secrets.ts`          | Exporta `detectSecrets(filePath)` e `getEngine()`. Usa `@secretlint/node` com o preset recomendado + regra customizada para chaves Google (`AIzaSy[A-Za-z0-9_-]{33}`). A engine é singleton lazy (criada na primeira chamada, reutilizada nas seguintes). Retorna `Finding[]` com `origin: "triage"` e `category: "exposed-secret"`. |
 | `dangerousPatterns.ts`| Exporta `detectDangerousPatterns(filePath)`. Usa `@babel/parser` para gerar a AST do arquivo e `@babel/traverse` para visitá-la. Detecta 4 categorias: `dangerous-eval`, `sql-injection`, `unsafe-innerHTML`, `tls-disabled`. Faz interop com `@babel/traverse` para funcionar tanto em CJS quanto ESM. |
@@ -112,9 +113,9 @@ sutis que análise estática não detecta.
 
 | Arquivo        | O que faz |
 | -------------- | --------- |
-| `index.ts`     | **Ponto de entrada do agente.** Exporta `analyzeProject(rootPath, triageFindings, provider)`. Para cada arquivo: lê o conteúdo, filtra os achados da triagem que pertencem a esse arquivo, chama `provider.analyzeCode(code, fileTriageFindings, fileName)`, mapeia os `RawFinding[]` retornados para `Finding[]` com `origin: "analysis"` e id gerado. |
+| `index.ts`     | **Ponto de entrada do agente.** Exporta `analyzeProject(rootPath, triageFindings, provider, onError?)`. Para cada arquivo: lê o conteúdo, filtra os achados da triagem que pertencem a esse arquivo, chama `provider.analyzeCode(code, fileTriageFindings, fileName)`, mapeia os `RawFinding[]` retornados para `Finding[]` com `origin: "analysis"` e id gerado. Uma falha do provider é reportada via `onError` como `api-exception` e **relançada** (o comportamento de abortar a execução não mudou). |
 | `prompt.ts`    | Exporta `buildPrompt(code, triageFindings, fileName)`. Monta o prompt enviado ao LLM: inclui o código completo, a lista de achados já encontrados pela triagem (para o modelo não repetir), e instruções para chamar `report_findings` com os problemas encontrados. |
-| `index.test.ts`| **9 testes.** Usa `FakeProvider` (implementa `AIProvider` sem chamada real à API) para testar: mapeamento correto para `Finding`, lista vazia, múltiplos arquivos, filtragem de achados por arquivo. Testa também `getProvider` para os 3 nomes (incluindo verificação de que `OpenAIProvider` e `GoogleProvider` lançam erro `TODO` para `generateFeedback`). |
+| `index.test.ts`| **11 testes.** Usa `FakeProvider` (implementa `AIProvider` sem chamada real à API) para testar: mapeamento correto para `Finding`, lista vazia, múltiplos arquivos, filtragem de achados por arquivo, reporte de `api-exception` com relançamento, e funcionamento sem `onError`. Testa também `getProvider` para os 3 nomes (incluindo verificação de que `OpenAIProvider` e `GoogleProvider` lançam erro `TODO` para `generateFeedback`). |
 
 Para detalhes ver [`docs/agentes/analise-contextual.md`](agentes/analise-contextual.md).
 
@@ -127,9 +128,9 @@ técnicos em explicações didáticas para desenvolvedores sem formação técni
 
 | Arquivo        | O que faz |
 | -------------- | --------- |
-| `index.ts`     | **Ponto de entrada do agente.** Exporta `generateFeedback(findings, code, provider)`. Processa cada achado em paralelo com `Promise.allSettled` — 1 chamada de LLM por achado. Valida os 5 campos do retorno (não vazios, sem markup XML residual) e exclui feedbacks malformados com `console.warn`, sem derrubar os demais. Retorna `EducationalFeedback[]` na mesma ordem dos achados de entrada. |
+| `index.ts`     | **Ponto de entrada do agente.** Exporta `generateFeedback(findings, code, provider, language?, onError?)` e `findInvalidFields(raw)`. Processa cada achado em paralelo com `Promise.allSettled` — 1 chamada de LLM por achado. Valida os 5 campos do retorno (não vazios, sem markup XML residual) e exclui feedbacks malformados com `console.warn`, sem derrubar os demais. Cada exclusão também é reportada via `onError` classificada em `truncation`, `validation` ou `api-exception`. Retorna `EducationalFeedback[]` na mesma ordem dos achados de entrada. |
 | `prompt.ts`    | Exporta `buildFeedbackPrompt(finding, code)` e `extractCodeContext(code, startLine, endLine)`. Extrai um trecho de contexto ao redor do achado (±5 linhas, ou arquivo inteiro se ≤ 40 linhas). Monta prompt com calibração de tom e exemplos bom/ruim. |
-| `index.test.ts`| **8 testes.** Usa `FakeProvider` sem chamada real à API. Cobre: lista vazia → sem chamadas, mapeamento correto de `findingId`, múltiplos achados na ordem correta, processamento paralelo verificado por ordem de resolução de promises, código correto por arquivo, arquivo ausente no mapa usa string vazia, provider que lança exceção em um achado (demais retornados), feedback com campo vazio ou markup suspeito (excluído sem afetar os demais). |
+| `index.test.ts`| **18 testes.** Usa `FakeProvider` sem chamada real à API. Cobre: lista vazia → sem chamadas, mapeamento correto de `findingId`, múltiplos achados na ordem correta, processamento paralelo verificado por ordem de resolução de promises, código correto por arquivo, arquivo ausente no mapa usa string vazia, provider que lança exceção em um achado (demais retornados), feedback com campo vazio ou markup suspeito (excluído sem afetar os demais), `findInvalidFields` isoladamente, e o reporte de erro para cada um dos três tipos (incluindo o caso sem `onError`). |
 
 Para detalhes ver [`docs/agentes/feedback-educativo.md`](agentes/feedback-educativo.md).
 
@@ -144,10 +145,36 @@ cada fornecedor.
 | Arquivo         | O que faz |
 | --------------- | --------- |
 | `types.ts`      | Define as interfaces do sistema de providers: `AIProvider` (contrato com `analyzeCode` e `generateFeedback`), `RawFinding` (formato bruto da análise contextual) e `RawFeedback` (formato bruto do feedback educativo). |
-| `anthropic.ts`  | Implementa `AnthropicProvider`. Lê `ANTHROPIC_API_KEY` de `process.env` no momento da chamada. Usa tool use com `tool_choice: { type: "any" }` para `report_findings` (análise) e `provide_feedback` (feedback). Garante JSON válido na saída. Modelo: `claude-haiku-4-5-20251001`. |
+| `errors.ts`     | Erros tipados que carregam a saída bruta da API para o log: `TruncatedResponseError` (`stop_reason: "max_tokens"` — guarda `rawResponse`, `stopReason` e o contexto do achado) e `MalformedResponseError` (modelo respondeu sem chamar a tool). Sem eles, o conteúdo parcial se perderia e o erro ficaria impossível de investigar depois. |
+| `anthropic.ts`  | Implementa `AnthropicProvider`. Lê `ANTHROPIC_API_KEY` de `process.env` no momento da chamada. Usa tool use com `tool_choice: { type: "any" }` para `report_findings` (análise) e `provide_feedback` (feedback). Garante JSON válido na saída. Lança os erros tipados de `errors.ts` preservando `response.content`. Modelo: `claude-haiku-4-5-20251001`. |
 | `openai.ts`     | `OpenAIProvider` — placeholder. Lança erro `TODO` ao chamar `analyzeCode` ou `generateFeedback`. Será implementado com o SDK oficial `openai` lendo `OPENAI_API_KEY`. |
 | `google.ts`     | `GoogleProvider` — placeholder. Lança erro `TODO` ao chamar `analyzeCode` ou `generateFeedback`. Será implementado com `@google/generative-ai` lendo `GOOGLE_API_KEY`. |
-| `index.ts`      | Re-exporta `AnthropicProvider`, `OpenAIProvider`, `GoogleProvider`, `AIProvider`, `RawFinding`, `RawFeedback`. Exporta `getProvider(name)` — factory function que recebe `"anthropic" \| "openai" \| "google"` e retorna a instância correspondente. |
+| `index.ts`      | Re-exporta `AnthropicProvider`, `OpenAIProvider`, `GoogleProvider`, `AIProvider`, `RawFinding`, `RawFeedback`, `TruncatedResponseError` e `MalformedResponseError`. Exporta `getProvider(name)` — factory function que recebe `"anthropic" \| "openai" \| "google"` e retorna a instância correspondente. |
+
+---
+
+### `src/logging/` — Sistema de logs do pipeline
+
+Camada de **infraestrutura**, não um agente. É o único lugar do core que
+escreve em disco: os agentes continuam puros e apenas *reportam* eventos
+através do callback `ErrorReporter`, que o orquestrador injeta.
+
+```
+agentes (puros)  --onError(event)-->  RunLogger (infra)  --appendFileSync-->  logs/*.jsonl
+```
+
+| Arquivo          | O que faz |
+| ---------------- | --------- |
+| `types.ts`       | `RunSummary` (linha de `runs.jsonl`), `PipelineErrorEvent` (união discriminada por `errorType`: `truncation`, `validation`, `api-exception`), `ReportedError` (o evento sem `runId`/`timestamp`, que é o que os agentes emitem) e `ErrorReporter`. |
+| `runId.ts`       | `createRunId()` — `${Date.now()}-${sufixo aleatório}`. Sem dependência externa: a unicidade só precisa valer entre execuções na mesma máquina. |
+| `maskSecrets.ts` | `maskSecrets(text)` e `SECRET_PLACEHOLDER`. Substitui chaves OpenAI/Anthropic/Google/Slack/GitHub/AWS, blocos de chave privada, tokens `Bearer`, valores atribuídos a `apiKey`/`token`/`senha` e blobs longos de alta entropia por `[SEGREDO OCULTADO]`. |
+| `logWriter.ts`   | `resolveLogDir()`, `appendRunSummary()`, `appendErrorEvent()`, constantes `RUNS_FILE`/`ERRORS_FILE`. Cria a pasta se preciso e grava 1 linha JSON por chamada. O diretório padrão é resolvido a partir de `__dirname` (não do cwd) e pode ser trocado por `FLYCHECK_LOG_DIR`. |
+| `runLogger.ts`   | `createRunLogger({ targetPath, logDir? })` → `{ runId, reportError, finish(stats) }`. É a interface usada pelos orquestradores. Aplica `maskSecrets` em todo `rawResponse` no único ponto de escrita, calcula `findingsBySeverity` e `durationMs`, e engole falhas de escrita com `console.warn` — um log quebrado nunca pode derrubar uma análise. |
+| `index.ts`       | Re-exporta a API pública do módulo. |
+| `*.test.ts`      | **26 testes** somados: `maskSecrets` (10), `logWriter` (7), `runLogger` (6), `runId` (3). |
+
+Para detalhes do formato e das decisões de privacidade ver
+[`docs/sistema-de-logs.md`](sistema-de-logs.md).
 
 ---
 
@@ -157,7 +184,8 @@ Não fazem parte da biblioteca publicada. Usados em desenvolvimento local.
 
 | Arquivo                   | O que faz |
 | ------------------------- | --------- |
-| `pipeline-runner.ts`      | Módulo compartilhado (não executável diretamente). Exporta `printFeedback`, `buildCodeMap` e `runPipeline` — lógica comum usada por `check.ts` e `test-feedback-real.ts`. |
+| `pipeline-runner.ts`      | Módulo compartilhado (não executável diretamente). Exporta `printFeedback`, `buildCodeMap` e `runPipeline` — lógica comum usada por `check.ts` e `test-feedback-real.ts`. Cria o `RunLogger` da execução, repassa `reportError` para os agentes e grava o resumo em `logs/runs.jsonl` ao final (inclusive quando não há achado nenhum). |
+| `log-summary.ts`          | **Leitura dos logs** (`npm run log-summary`). Agrega `runs.jsonl` (execuções, média de achados, duração, taxa de sucesso do Feedback por execução, totais por severidade) e `errors.jsonl` (contagem por tipo, categorias e arquivos que mais falham, execuções com mais erros). Aceita `--runs N` para detalhar as N execuções mais recentes. **Nunca imprime `rawResponse`.** |
 | `check.ts`                | **Comando oficial de uso real** (`npm run check`). Aceita pasta como argumento posicional ou pergunta interativamente via `readline` nativo (Enter = pasta atual). Roda o pipeline completo dos 3 agentes contra todos os achados, sem limite. Requer `ANTHROPIC_API_KEY`. |
 | `validate-triage.ts`      | Valida o Agente de Triagem contra os cenários de `test-scenarios/`. Dois modos: **cenários** (sem argumento) — compara resultado com o esperado (positivo/negativo) e imprime tabela; **scan livre** (`--path <dir>`) — varre qualquer pasta e imprime os achados. |
 | `test-analysis-real.ts`   | Teste manual do Agente de Análise Contextual contra a API real da Anthropic. Dois modos: fixtures internas (sem argumento) ou qualquer pasta (`--path <dir>`). Requer `ANTHROPIC_API_KEY` no `.env`. **Não roda no CI.** |
@@ -202,7 +230,7 @@ lógica conectada ao `@flycheck/core`.
 | Arquivo / Pasta                           | O que faz |
 | ----------------------------------------- | --------- |
 | `src/extension.ts`                        | **Entry point da extensão.** Função `activate` chamada pelo VSCode ao ativar a extensão. Instancia `FindingsTreeProvider`, `FindingsDiagnostics` e `FlyDecorator` e registra o comando `flycheck.scanWorkspace`. |
-| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Conecta o pipeline completo do `@flycheck/core`: `scanWorkspace` (Triagem) → `analyzeProject` (Análise Contextual) → `generateFeedback` (Feedback Educativo). Imprime achados com feedback completo no `OutputChannel` "FlyCheck". Arquivos ilegíveis são excluídos do feedback com aviso. Implementado, mas ainda não validado em execução real no VSCode. |
+| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Conecta o pipeline completo do `@flycheck/core`: `scanWorkspace` (Triagem) → `analyzeProject` (Análise Contextual) → `generateFeedback` (Feedback Educativo). Imprime achados com feedback completo no `OutputChannel` "FlyCheck". Arquivos ilegíveis são excluídos do feedback com aviso. Cria o `RunLogger` da execução (o `runId` é impresso no Output para cruzar com os logs depois) e registra um `api-exception` se a análise abortar. Implementado, mas ainda não validado em execução real no VSCode. |
 | `src/decorations/flyDecorator.ts`         | `FlyDecorator` — gerencia as decorações visuais no editor. Responsável por renderizar a mosca e o destaque de linha nos trechos com achados. Usa `vscode.TextEditorDecorationType` com destaque na linha inteira e indicador na régua lateral direita. |
 | `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Gera os sublinhados ondulados nos arquivos, os badges com contagem de erros no Explorer e as entradas no painel de problemas. |
 | `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` da sidebar. Implementa `vscode.TreeDataProvider`. Hoje retorna lista vazia; quando conectado ao core, exibirá achados agrupados por arquivo. |
@@ -223,6 +251,7 @@ lógica conectada ao `@flycheck/core`.
 | `agentes/analise-contextual.md`          | Documentação técnica do Agente de Análise Contextual: interface, sistema de providers, tool use, como testar. |
 | `agentes/feedback-educativo.md`          | Documentação técnica do Agente de Feedback Educativo: contrato de saída, estratégia de chamadas paralelas, validação defensiva, contexto de código, como testar. |
 | `agentes/integracao-vscode.md`           | Documentação da integração com o VSCode: comando `flycheck.scanWorkspace`, pipeline completo dos 3 agentes, `npm run check`, como testar com F5, gestão provisória de chaves de API. |
+| `sistema-de-logs.md`                     | Documentação do sistema de logs: formato de `runs.jsonl` e `errors.jsonl`, ligação por `runId`, decisões de privacidade (o que é gravado e por quê), mascaramento de segredos e como ler o resumo agregado. |
 
 ---
 
@@ -241,14 +270,19 @@ packages/extension/src/commands/scanWorkspace.ts
         │         └──► detectDangerousPatterns(file)  ← src/triage/dangerousPatterns.ts
         │                   └──► Finding[] (origin: "triage")
         │
-        ├──► analyzeProject(rootPath, triageFindings, provider) ← src/analysis/index.ts
+        ├──► analyzeProject(rootPath, triageFindings, provider, onError) ← src/analysis/index.ts
         │         │
         │         ├──► buildPrompt(code, triageFindings, fileName) ← src/analysis/prompt.ts
         │         └──► provider.analyzeCode(...)     ← src/providers/anthropic.ts
         │                   └──► Finding[] (origin: "analysis")
         │
-        └──► generateFeedback(allFindings, codeMap, provider) ← src/feedback/index.ts
+        └──► generateFeedback(allFindings, codeMap, provider, "pt-BR", onError) ← src/feedback/index.ts
                           └──► EducationalFeedback[] (1 por achado, em paralelo)
+
+em paralelo a tudo isso, a camada de log:
+  createRunLogger({ targetPath })          ← src/logging/runLogger.ts
+        ├── onError (= reportError)  ──► logs/errors.jsonl  (1 linha por anomalia)
+        └── finish(stats)            ──► logs/runs.jsonl    (1 linha por execução)
 
 allFindings → extension:
   ├── FindingsDiagnostics.set(findings)   → painel Problems + sublinhados
@@ -268,6 +302,7 @@ allFindings → extension:
 
 - **Todo código em inglês**: nomes de arquivo, função, tipo, campo, valor de string em tipos de domínio e comentários. READMEs e docs podem ser em português.
 - **Cada agente é uma função pura**: recebe input, devolve output. Sem estado global, sem side effects além de leitura de arquivo.
+- **Agentes não escrevem em disco**: quando um agente precisa registrar algo (um erro, uma métrica), ele recebe um callback `ErrorReporter` do orquestrador e chama esse callback. A escrita fica em `src/logging/`, fora dos agentes.
 - **Testes ao lado do código**: um `index.test.ts` por módulo, na mesma pasta.
 - **Fronteira arquitetural reforçada por ESLint**: `packages/core` não pode importar `vscode`.
 - **Commits em português**, seguindo Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`).

@@ -1,12 +1,25 @@
 import { readFileSync } from "fs";
 import { findFiles } from "../triage/files";
 import { Finding, generateFindingId } from "../types";
+import type { ErrorReporter } from "../logging/types";
 import type { AIProvider } from "../providers/types";
+
+/** First lines of a stack trace — enough to locate the failure, no payload. */
+function shortStack(error: unknown, lines = 3): string | undefined {
+  if (!(error instanceof Error) || !error.stack) return undefined;
+  return error.stack.split("\n").slice(0, lines).join("\n");
+}
+
+/** Best-effort provider label for the log ("AnthropicProvider" → "anthropic"). */
+function providerName(provider: AIProvider): string {
+  return provider.constructor.name.replace(/Provider$/, "").toLowerCase() || "unknown";
+}
 
 export async function analyzeProject(
   rootPath: string,
   triageFindings: Finding[],
-  provider: AIProvider
+  provider: AIProvider,
+  onError?: ErrorReporter
 ): Promise<Finding[]> {
   const files = await findFiles(rootPath);
   const result: Finding[] = [];
@@ -21,7 +34,22 @@ export async function analyzeProject(
     }
 
     const fileTriageFindings = triageFindings.filter((f) => f.file === file);
-    const rawFindings = await provider.analyzeCode(code, fileTriageFindings, file);
+
+    let rawFindings;
+    try {
+      rawFindings = await provider.analyzeCode(code, fileTriageFindings, file);
+    } catch (err) {
+      // A provider failure here still aborts the run, as before — but it no
+      // longer vanishes: the log keeps enough to investigate afterwards.
+      onError?.({
+        errorType: "api-exception",
+        provider: providerName(provider),
+        file,
+        message: err instanceof Error ? err.message : String(err),
+        stack: shortStack(err),
+      });
+      throw err;
+    }
 
     for (const raw of rawFindings) {
       result.push({

@@ -3,6 +3,10 @@ import { findFiles } from "./files";
 import { detectDangerousPatterns } from "./dangerousPatterns";
 import { detectSecrets } from "./secrets";
 
+// Re-exported so orchestrators can count the files a run covered (`totalFiles`
+// in the run summary) using exactly the same discovery rules as the scan.
+export { findFiles } from "./files";
+
 export async function scanWorkspace(rootPath: string): Promise<Finding[]> {
   const files = await findFiles(rootPath);
 

@@ -2,7 +2,7 @@
 
 **Tipo:** LLM (usa modelo de linguagem)
 **Pacote:** `packages/core/src/analysis/`
-**Ponto de entrada:** `analyzeProject(rootPath, triageFindings, provider): Promise<Finding[]>`
+**Ponto de entrada:** `analyzeProject(rootPath, triageFindings, provider, onError?): Promise<Finding[]>`
 
 ---
 
@@ -35,7 +35,8 @@ deles explicitamente e instrui o modelo a ignorá-los.
 export async function analyzeProject(
   rootPath: string,
   triageFindings: Finding[],
-  provider: AIProvider
+  provider: AIProvider,
+  onError?: ErrorReporter
 ): Promise<Finding[]>
 ```
 
@@ -43,6 +44,14 @@ Retorna uma lista de `Finding` com `origin: "analysis"`. O campo `category`
 é texto livre em kebab-case (ex: `"missing-validation"`, `"dangerous-logic"`),
 pois o LLM categoriza livremente — diferente do Agente de Triagem que usa
 categorias fixas (`TriageCategory`).
+
+`onError` é um callback opcional para registro de erros. Se a chamada ao
+provider falhar, o agente reporta um evento `api-exception` (com o arquivo em
+que parou, a mensagem e as 3 primeiras linhas do stack) e **relança** a
+exceção — o comportamento de abortar a execução não mudou; o que mudou é que
+a falha deixa rastro. Sem `onError`, o agente se comporta exatamente como
+antes. O agente não escreve em disco: quem grava é o orquestrador. Ver
+[`docs/sistema-de-logs.md`](../sistema-de-logs.md).
 
 ---
 
@@ -111,7 +120,9 @@ npm run test:core
 ```
 
 Os testes usam `FakeProvider` — implementação de `AIProvider` que retorna
-dados configuráveis sem chamar nenhuma API.
+dados configuráveis sem chamar nenhuma API. Cobertura em
+`src/analysis/index.test.ts` (**11 testes**), incluindo o reporte de
+`api-exception` com relançamento e o funcionamento sem `onError`.
 
 **Teste manual** (chama a API real da Anthropic):
 

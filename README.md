@@ -22,7 +22,12 @@ Software, INATEL).
 - ✅ **Agente de Feedback Educativo** implementado: converte achados técnicos
   em explicações didáticas (o que está errado, por que importa, consequência
   real, pergunta socrática, sugestão de correção). 1 chamada de LLM por
-  achado em paralelo. 8 testes automatizados passando. Total: 38 testes.
+  achado em paralelo. 18 testes automatizados passando.
+- ✅ **Sistema de logs do pipeline** implementado: cada execução grava um
+  resumo estatístico em `packages/core/logs/runs.jsonl` e cada erro
+  (truncamento, validação, exceção de API) uma linha detalhada em
+  `errors.jsonl`, ligados por um `runId`. O comando `npm run log-summary`
+  mostra o agregado. 26 testes automatizados passando. Total: 76 testes.
 - 🚧 **Integração mínima com o VSCode**: implementada, ainda não validada
   em execução. O comando `FlyCheck: Analisar Workspace` conecta o pipeline
   completo (Triagem + Análise Contextual + Feedback Educativo) e imprime
@@ -65,12 +70,19 @@ packages/
 │   │   ├── feedback/       # Agente de Feedback Educativo (implementado)
 │   │   │   ├── index.ts          # generateFeedback — 1 chamada/achado em paralelo
 │   │   │   └── prompt.ts         # buildFeedbackPrompt — extrai contexto e monta prompt
+│   │   ├── logging/        # sistema de logs (infraestrutura, não é agente)
+│   │   │   ├── runLogger.ts      # createRunLogger — runId, reportError, finish
+│   │   │   ├── logWriter.ts      # escrita append nos arquivos .jsonl
+│   │   │   ├── maskSecrets.ts    # mascara credenciais antes de gravar
+│   │   │   └── types.ts          # RunSummary, PipelineErrorEvent, ErrorReporter
 │   │   ├── providers/      # adaptadores de LLM (BYOK)
 │   │   │   ├── anthropic.ts      # AnthropicProvider (real)
 │   │   │   ├── openai.ts         # OpenAIProvider (placeholder)
 │   │   │   ├── google.ts         # GoogleProvider (placeholder)
+│   │   │   ├── errors.ts         # erros tipados que carregam a saída bruta da API
 │   │   │   └── types.ts          # AIProvider, RawFinding, RawFeedback
 │   │   └── types.ts        # tipos compartilhados (Finding, EducationalFeedback, TriageCategory)
+│   ├── logs/               # gerado em execução, fora do Git (runs.jsonl, errors.jsonl)
 │   └── test-scenarios/     # fixtures manuais de validação (positivo/negativo)
 └── extension/              # extensão VSCode
     └── src/
@@ -141,6 +153,31 @@ npm run test-feedback-real                       # smoke test: 2 achados nas fix
 npm run test-feedback-real -- --path "test-scenarios"  # todos os achados do diretório
 ```
 
+## Logs do pipeline
+
+Toda execução do pipeline (pelo `npm run check` ou pelo comando da extensão)
+grava dois arquivos em `packages/core/logs/`, ligados por um `runId`:
+
+- `runs.jsonl` — 1 linha por execução, só com números e categorias: quantos
+  achados por severidade, quantos feedbacks saíram, duração.
+- `errors.jsonl` — 1 linha por erro (truncamento, validação, exceção de API),
+  com detalhe suficiente para investigar depois sem precisar reproduzir.
+
+A pasta inteira está no `.gitignore`: é dado local de cada máquina, e o
+`errors.jsonl` guarda a saída bruta da LLM (que pode citar trechos do código
+analisado). Credenciais são mascaradas antes de qualquer escrita.
+
+Para ver o agregado — média de achados, taxa de sucesso do Feedback ao longo
+do tempo, quais categorias mais falham:
+
+```bash
+npm run log-summary              # da raiz do repositório
+npm run log-summary -- --runs 5  # detalha as 5 execuções mais recentes
+```
+
+Detalhes do formato e das decisões de privacidade em
+[`docs/sistema-de-logs.md`](docs/sistema-de-logs.md).
+
 ## Qualidade de código
 
 - **Lint**: `npm run lint` / `npm run lint:fix` (ESLint, incluindo uma regra
@@ -180,6 +217,9 @@ npm run test-feedback-real -- --path "test-scenarios"  # todos os achados do dir
 - [`docs/agentes/integracao-vscode.md`](docs/agentes/integracao-vscode.md)
   — documentação da integração com o VSCode: comando `flycheck.scanWorkspace`,
   como testar com F5, gestão provisória de chaves de API, próximos passos.
+- [`docs/sistema-de-logs.md`](docs/sistema-de-logs.md) — sistema de logs do
+  pipeline: formato dos dois arquivos, ligação por `runId`, decisões de
+  privacidade, mascaramento de segredos e como ler o resumo agregado.
 - [`CLAUDE.md`](CLAUDE.md) — contexto e convenções do projeto para
   desenvolvimento assistido por IA.
 

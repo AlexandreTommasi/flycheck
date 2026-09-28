@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Finding } from "../types";
+import type { ReportedError } from "../logging/types";
+import { MalformedResponseError, TruncatedResponseError } from "../providers/errors";
 import type { AIProvider, RawFeedback, RawFinding } from "../providers/types";
-import { generateFeedback } from "./index";
+import { findInvalidFields, generateFeedback } from "./index";
 
 function makeFinding(overrides: Partial<Finding> = {}): Finding {
   return {
@@ -245,5 +247,181 @@ describe("generateFeedback", () => {
 
     expect(result).toHaveLength(1);
     expect(result[0]!.findingId).toBe("good03");
+  });
+});
+
+describe("findInvalidFields", () => {
+  it("returns an empty list for a well-formed feedback", () => {
+    expect(findInvalidFields(makeRawFeedback())).toEqual([]);
+  });
+
+  it("names the empty field", () => {
+    expect(findInvalidFields(makeRawFeedback({ suggestedFix: "   " }))).toEqual(["suggestedFix"]);
+  });
+
+  it("names every field carrying suspicious XML markup", () => {
+    const invalid = findInvalidFields(
+      makeRawFeedback({ whatIsWrong: "Use </input>", socraticQuestion: "<parameter name=x>" })
+    );
+
+    expect(invalid).toEqual(["whatIsWrong", "socraticQuestion"]);
+  });
+
+  it("treats a non-object response as entirely invalid", () => {
+    expect(findInvalidFields("não é um objeto")).toHaveLength(5);
+    expect(findInvalidFields(null)).toHaveLength(5);
+  });
+});
+
+describe("generateFeedback — error reporting", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  function collectingReporter() {
+    const events: ReportedError[] = [];
+    return { events, report: (event: ReportedError) => events.push(event) };
+  }
+
+  const code = new Map([["/project/app.ts", "const x = 1;"]]);
+
+  it("reports a truncation, keeping the partial output for later investigation", async () => {
+    const finding = makeFinding({ id: "trunc001", category: "sql-injection" });
+    const { events, report } = collectingReporter();
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        throw new TruncatedResponseError(
+          { findingId: "trunc001", category: "sql-injection", file: "/project/app.ts" },
+          "max_tokens",
+          '[{"type":"tool_use","input":{"whatIsWrong":"O código conca'
+        );
+      },
+    };
+
+    const result = await generateFeedback([finding], code, provider, "pt-BR", report);
+
+    expect(result).toHaveLength(0);
+    expect(events).toHaveLength(1);
+    const event = events[0]!;
+    expect(event.errorType).toBe("truncation");
+    expect(event).toMatchObject({
+      findingId: "trunc001",
+      category: "sql-injection",
+      file: "/project/app.ts",
+      stopReason: "max_tokens",
+    });
+    expect((event as { rawResponse: string }).rawResponse).toContain("O código conca");
+  });
+
+  it("reports a validation failure listing the offending fields", async () => {
+    const finding = makeFinding({ id: "inval001", category: "unsafe-innerHTML" });
+    const { events, report } = collectingReporter();
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        return makeRawFeedback({ suggestedFix: "" });
+      },
+    };
+
+    await generateFeedback([finding], code, provider, "pt-BR", report);
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      errorType: "validation",
+      findingId: "inval001",
+      category: "unsafe-innerHTML",
+      invalidFields: ["suggestedFix"],
+    });
+    // The raw object is kept so the team can see exactly what the model returned.
+    expect((events[0] as { rawResponse: string }).rawResponse).toContain("whatIsWrong");
+  });
+
+  it("reports a malformed response as a validation failure", async () => {
+    const finding = makeFinding({ id: "malf001" });
+    const { events, report } = collectingReporter();
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        throw new MalformedResponseError(
+          { findingId: "malf001", category: "missing-validation", file: "/project/app.ts" },
+          "model did not call provide_feedback tool",
+          '[{"type":"text","text":"Claro! Vou explicar..."}]'
+        );
+      },
+    };
+
+    await generateFeedback([finding], code, provider, "pt-BR", report);
+
+    expect(events[0]).toMatchObject({ errorType: "validation", findingId: "malf001" });
+    expect((events[0] as { rawResponse: string }).rawResponse).toContain("Claro!");
+  });
+
+  it("reports any other provider failure as an api-exception, with a short stack", async () => {
+    const finding = makeFinding({ id: "apierr01" });
+    const { events, report } = collectingReporter();
+
+    class FailingProvider implements AIProvider {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      }
+      async generateFeedback(): Promise<RawFeedback> {
+        throw new Error("Request timed out after 30000ms");
+      }
+    }
+
+    await generateFeedback([finding], code, new FailingProvider(), "pt-BR", report);
+
+    expect(events).toHaveLength(1);
+    const event = events[0] as { errorType: string; provider: string; stack?: string };
+    expect(event.errorType).toBe("api-exception");
+    expect(event.provider).toBe("failing");
+    expect(event.stack!.split("\n")).toHaveLength(3);
+  });
+
+  it("reports one event per failing finding and none for the successful ones", async () => {
+    const good = makeFinding({ id: "ok001", startLine: 1 });
+    const bad = makeFinding({ id: "bad001", startLine: 2 });
+    const { events, report } = collectingReporter();
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(finding: Finding): Promise<RawFeedback> {
+        if (finding.id === "bad001") return makeRawFeedback({ whyItMatters: "" });
+        return makeRawFeedback();
+      },
+    };
+
+    const result = await generateFeedback([good, bad], code, provider, "pt-BR", report);
+
+    expect(result.map((f) => f.findingId)).toEqual(["ok001"]);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ findingId: "bad001" });
+  });
+
+  it("works exactly as before when no reporter is provided", async () => {
+    const finding = makeFinding({ id: "noreporter" });
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        throw new Error("LLM call failed");
+      },
+    };
+
+    await expect(generateFeedback([finding], code, provider)).resolves.toEqual([]);
   });
 });

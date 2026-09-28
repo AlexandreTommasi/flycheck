@@ -20,7 +20,9 @@ packages/
     - analysis/ # Contextual Analysis Agent (uses LLM)
     - feedback/ # Educational Feedback Agent (uses LLM)
     - providers/ # adapters for OpenAI, Anthropic, Google (BYOK)
+    - logging/ # run/error logs (infrastructure, not an agent)
     - types.ts # shared types (Finding, TriageCategory, etc.)
+  - logs/ # runtime output, gitignored (runs.jsonl, errors.jsonl)
   - test-scenarios/ # manual test fixture files
 - extension/ # extensão VSCode: sidebar, badges, decorations, webview
 
@@ -48,6 +50,12 @@ APIs do VSCode.
   Documentação em README.md e docs/ pode ficar em português.
 - Cada agente é uma função pura que recebe input e devolve output, sem
   estado global, sem side effect além de leitura de arquivo.
+- **Agentes não escrevem em disco.** Quando um agente precisa registrar algo
+  (um erro, uma métrica), ele recebe um callback `ErrorReporter` como
+  parâmetro opcional e chama esse callback. Quem injeta o callback é o
+  orquestrador (`scripts/pipeline-runner.ts` na CLI,
+  `commands/scanWorkspace.ts` na extensão), e a escrita fica concentrada em
+  `src/logging/` — ver docs/sistema-de-logs.md.
 - Testes com Vitest, um arquivo .test.ts ao lado de cada módulo.
 - Commits em português, seguindo Conventional Commits (feat:, fix:,
   chore:, test:).
@@ -62,6 +70,8 @@ Antes de considerar uma tarefa concluída, verificar e atualizar:
   tipo central foi criado, renomeado ou removido
 - `docs/agentes/<agente>.md` — se a interface, o comportamento ou as
   dependências do agente mudaram
+- `docs/sistema-de-logs.md` — se o formato dos logs, os campos gravados ou
+  as regras de mascaramento mudaram
 - `CLAUDE.md` — se uma nova convenção foi estabelecida ou uma existente mudou
 
 Documentação desatualizada é tão problemática quanto código quebrado: engana
@@ -107,5 +117,7 @@ since TriageCategory is a valid subset of string.
 
 ## Status atual
 
-Escopo e arquitetura fechados. Repositório e CI configurados. Implementação
-dos agentes começando agora — ver tarefa atual antes de cada sessão.
+Escopo e arquitetura fechados. Repositório e CI configurados. Os três agentes
+estão implementados, assim como o sistema de logs do pipeline. A integração
+com o VSCode existe mas ainda não foi validada rodando de fato no editor —
+ver tarefa atual antes de cada sessão.

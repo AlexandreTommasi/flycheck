@@ -6,6 +6,8 @@ import type { AIProvider } from "./types";
 export { AnthropicProvider } from "./anthropic";
 export { GoogleProvider } from "./google";
 export { OpenAIProvider } from "./openai";
+export { MalformedResponseError, TruncatedResponseError } from "./errors";
+export type { ProviderErrorContext } from "./errors";
 export type { AIProvider, RawFeedback, RawFinding } from "./types";
 
 export function getProvider(name: "anthropic" | "openai" | "google"): AIProvider {
