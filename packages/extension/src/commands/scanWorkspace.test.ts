@@ -15,11 +15,18 @@ vi.mock("fs", async (importOriginal) => {
 
 // Mock @flycheck/core
 vi.mock("@flycheck/core", () => {
+  const mockLogger = {
+    runId: "test-run-id",
+    reportError: vi.fn(),
+    finish: vi.fn(),
+  };
   return {
     scanWorkspace: vi.fn(),
+    findFiles: vi.fn().mockResolvedValue([]),
     analyzeProject: vi.fn(),
     generateFeedback: vi.fn(),
     AnthropicProvider: vi.fn(),
+    createRunLogger: vi.fn().mockReturnValue(mockLogger),
   };
 });
 
@@ -117,6 +124,7 @@ describe("registerScanWorkspaceCommand", () => {
     expect(analyzeProject).toHaveBeenCalledWith(
       "/workspace/app",
       [fakeTriageFinding],
+      expect.anything(),
       expect.anything()
     );
     expect(generateFeedback).toHaveBeenCalled();
