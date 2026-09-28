@@ -28,7 +28,7 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
 
     // Only the folder NAME is logged — never the absolute path, which would
     // record the personal directory layout of whoever ran the analysis.
-    const logger = createRunLogger({ targetPath: path.basename(rootPath) });
+    const logger = createRunLogger({ targetPath: path.basename(rootPath), rootPath });
     outputChannel.appendLine(`runId desta execução: ${logger.runId}`);
 
     try {

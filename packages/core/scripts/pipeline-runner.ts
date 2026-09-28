@@ -45,7 +45,7 @@ export async function runPipeline(targetDir: string, label: string, maxFindings:
 
   // Only the folder NAME goes in the log — never the absolute path, which would
   // record the personal directory layout of whoever ran the analysis.
-  const logger = createRunLogger({ targetPath: path.basename(targetDir) });
+  const logger = createRunLogger({ targetPath: path.basename(targetDir), rootPath: targetDir });
   console.log(`\nrunId desta execução: ${logger.runId}`);
 
   const totalFiles = (await findFiles(targetDir)).length;

@@ -1,3 +1,4 @@
+import * as path from "path";
 import type { Finding, SupportedLanguage } from "../types";
 import { appendErrorEvent, appendRunSummary, resolveLogDir } from "./logWriter";
 import { maskSecrets } from "./maskSecrets";
@@ -7,8 +8,22 @@ import type { ErrorReporter, PipelineErrorEvent, ReportedError, RunSummary } fro
 export interface RunLoggerOptions {
   /** Folder NAME being analyzed — never the absolute path (see RunSummary). */
   targetPath: string;
+  /** Absolute path of the folder being analyzed — used to relativize `file` in errors. */
+  rootPath?: string;
   /** Overrides the default log directory. Mostly useful for tests. */
   logDir?: string;
+}
+
+/**
+ * Returns `file` relative to `rootPath` with forward slashes, so `errors.jsonl`
+ * never records an absolute path with the user's personal directory layout.
+ * Falls back to `path.basename(file)` when the file is outside the root or
+ * `rootPath` is not provided.
+ */
+function relativizeFile(file: string, rootPath: string | undefined): string {
+  if (!rootPath) return path.basename(file).replace(/\\/g, "/");
+  const rel = path.relative(rootPath, file).replace(/\\/g, "/");
+  return rel.startsWith("..") ? path.basename(file).replace(/\\/g, "/") : rel;
 }
 
 /** Everything the orchestrator knows only once the run is over. */
@@ -61,10 +76,21 @@ export function createRunLogger(options: RunLoggerOptions): RunLogger {
         ...reported,
       } as PipelineErrorEvent;
 
-      // Masking happens here, at the single write point, so no caller can
-      // forget it — and it runs for every category, not only exposed-secret.
+      // Masking at the single write point — covers every field that can carry
+      // a credential, not only rawResponse: an auth-error message from the API
+      // can include the bad key verbatim.
+      event.message = maskSecrets(event.message);
+      if ("stack" in event && typeof event.stack === "string") {
+        event.stack = maskSecrets(event.stack);
+      }
       if ("rawResponse" in event && typeof event.rawResponse === "string") {
         event.rawResponse = maskSecrets(event.rawResponse);
+      }
+
+      // Relativize file paths so errors.jsonl never records the personal
+      // directory layout of whoever ran the analysis.
+      if ("file" in event && typeof event.file === "string") {
+        event.file = relativizeFile(event.file, options.rootPath);
       }
 
       appendErrorEvent(event, logDir);

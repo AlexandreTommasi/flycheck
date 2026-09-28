@@ -158,6 +158,77 @@ describe("createRunLogger", () => {
     expect((error as { rawResponse: string }).rawResponse).not.toContain(key);
   });
 
+  it("masks a secret key in the message field of an api-exception", () => {
+    const logger = createRunLogger({ targetPath: "test-scenarios", logDir });
+    const key = "sk-ant-api03-AbCdEf1234567890GhIjKlMnOpQrSt";
+
+    logger.reportError({
+      errorType: "api-exception",
+      provider: "anthropic",
+      message: `Incorrect API key provided: ${key}. You can find your API key at...`,
+    });
+
+    const [error] = readJsonl<PipelineErrorEvent>(logDir, ERRORS_FILE);
+    expect(error!.message).not.toContain(key);
+    expect(error!.message).toContain(SECRET_PLACEHOLDER);
+  });
+
+  it("masks a secret key in the stack field of an api-exception", () => {
+    const logger = createRunLogger({ targetPath: "test-scenarios", logDir });
+    const key = "sk-ant-api03-ZzZzZzZzZzZzZzZzZzZzZz";
+
+    logger.reportError({
+      errorType: "api-exception",
+      provider: "anthropic",
+      message: "auth failed",
+      stack: `Error: auth failed\n    at AnthropicProvider (anthropic.ts:42)\n    key=${key}`,
+    });
+
+    const [error] = readJsonl<PipelineErrorEvent>(logDir, ERRORS_FILE);
+    const written = error! as { stack?: string };
+    expect(written.stack).toBeDefined();
+    expect(written.stack).not.toContain(key);
+    expect(written.stack).toContain(SECRET_PLACEHOLDER);
+  });
+
+  it("relativizes file path inside rootPath to a forward-slash relative path", () => {
+    const rootPath = logDir;
+    const absFile = path.join(rootPath, "subdir", "app.ts");
+    const logger = createRunLogger({ targetPath: "subdir", rootPath, logDir });
+
+    logger.reportError({
+      errorType: "api-exception",
+      provider: "anthropic",
+      message: "timeout",
+      file: absFile,
+    } as Parameters<typeof logger.reportError>[0]);
+
+    const [error] = readJsonl<PipelineErrorEvent>(logDir, ERRORS_FILE);
+    const written = error as { file?: string };
+    expect(written.file).toBe("subdir/app.ts");
+    expect(written.file).not.toMatch(/^[A-Za-z]:/);
+    expect(written.file).not.toMatch(/^\//);
+  });
+
+  it("uses basename when file is outside the rootPath", () => {
+    const rootPath = path.join(logDir, "inner");
+    const outsideFile = path.join(logDir, "outside", "other.ts");
+    const logger = createRunLogger({ targetPath: "inner", rootPath, logDir });
+
+    logger.reportError({
+      errorType: "api-exception",
+      provider: "anthropic",
+      message: "err",
+      file: outsideFile,
+    } as Parameters<typeof logger.reportError>[0]);
+
+    const [error] = readJsonl<PipelineErrorEvent>(logDir, ERRORS_FILE);
+    const written = error as { file?: string };
+    expect(written.file).toBe("other.ts");
+    expect(written.file).not.toMatch(/^[A-Za-z]:/);
+    expect(written.file).not.toMatch(/^\//);
+  });
+
   it("does not throw when the log cannot be written", () => {
     // A directory path that cannot be created (a file stands where the folder
     // would go) — logging must degrade to a warning, never abort an analysis.
