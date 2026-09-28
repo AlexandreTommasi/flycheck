@@ -229,6 +229,27 @@ describe("createRunLogger", () => {
     expect(written.file).not.toMatch(/^\//);
   });
 
+  it("scrubs rootPath from the message field written to disk", () => {
+    // Two distinct temp dirs: logDir holds the log files, rootPath is the
+    // "project root" whose absolute prefix must not appear on disk.
+    const rootPath = mkdtempSync(path.join(tmpdir(), "flycheck-root-"));
+    const absFile = path.join(rootPath, "src", "app.ts");
+
+    const logger = createRunLogger({ targetPath: "src", rootPath, logDir });
+    logger.reportError({
+      errorType: "api-exception",
+      provider: "anthropic",
+      message: `Feedback inválido — achado abc123 em ${absFile}:5`,
+    });
+
+    const [error] = readJsonl<PipelineErrorEvent>(logDir, ERRORS_FILE);
+    expect(error!.message).not.toContain(rootPath);
+    // path.join uses the OS separator — backslash on Windows, forward slash on Unix.
+    expect(error!.message).toContain(path.join("src", "app.ts"));
+
+    rmSync(rootPath, { recursive: true, force: true });
+  });
+
   it("does not throw when the log cannot be written", () => {
     // A directory path that cannot be created (a file stands where the folder
     // would go) — logging must degrade to a warning, never abort an analysis.

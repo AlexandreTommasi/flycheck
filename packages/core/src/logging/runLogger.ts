@@ -3,6 +3,7 @@ import type { Finding, SupportedLanguage } from "../types";
 import { appendErrorEvent, appendRunSummary, resolveLogDir } from "./logWriter";
 import { maskSecrets } from "./maskSecrets";
 import { createRunId } from "./runId";
+import { scrubPaths } from "./scrubPaths";
 import type { ErrorReporter, PipelineErrorEvent, ReportedError, RunSummary } from "./types";
 
 export interface RunLoggerOptions {
@@ -76,15 +77,17 @@ export function createRunLogger(options: RunLoggerOptions): RunLogger {
         ...reported,
       } as PipelineErrorEvent;
 
-      // Masking at the single write point — covers every field that can carry
-      // a credential, not only rawResponse: an auth-error message from the API
-      // can include the bad key verbatim.
-      event.message = maskSecrets(event.message);
+      // Masking + path-scrubbing at the single write point. Order: mask secrets
+      // first so credential patterns are never mis-identified as path prefixes,
+      // then strip absolute path prefixes (rootPath → relative, cwd → <cwd>,
+      // homedir → ~) so errors.jsonl never records the machine's layout.
+      const scrub = (s: string) => scrubPaths(maskSecrets(s), options.rootPath);
+      event.message = scrub(event.message);
       if ("stack" in event && typeof event.stack === "string") {
-        event.stack = maskSecrets(event.stack);
+        event.stack = scrub(event.stack);
       }
       if ("rawResponse" in event && typeof event.rawResponse === "string") {
-        event.rawResponse = maskSecrets(event.rawResponse);
+        event.rawResponse = scrub(event.rawResponse);
       }
 
       // Relativize file paths so errors.jsonl never records the personal

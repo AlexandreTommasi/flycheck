@@ -1,4 +1,5 @@
 export { createRunId } from "./runId";
+export { scrubPaths } from "./scrubPaths";
 export { maskSecrets, SECRET_PLACEHOLDER } from "./maskSecrets";
 export {
   appendErrorEvent,
