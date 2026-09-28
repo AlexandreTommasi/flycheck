@@ -112,19 +112,17 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
         outputChannel.appendLine(
           `[${finding.severity.toUpperCase()}] ${fileName}:${finding.startLine}  (${finding.category})`
         );
-        outputChannel.appendLine(`Descrição técnica: ${finding.technicalDescription}`);
 
         if (feedback) {
-          outputChannel.appendLine("─".repeat(60));
           outputChannel.appendLine(`O que está errado: ${feedback.whatIsWrong}`);
           outputChannel.appendLine(`Por que importa: ${feedback.whyItMatters}`);
           outputChannel.appendLine(`Consequência real: ${feedback.realWorldConsequence}`);
           outputChannel.appendLine(`Pense nisso: ${feedback.socraticQuestion}`);
           outputChannel.appendLine(`Sugestão: ${feedback.suggestedFix}`);
         } else if (feedbackFailedIds.has(finding.id)) {
-          outputChannel.appendLine(
-            `[AVISO] Feedback malformado para o achado ${finding.id}, pulando.`
-          );
+          outputChannel.appendLine(`[AVISO] Não foi possível gerar feedback para este achado.`);
+        } else {
+          outputChannel.appendLine(`[SEM FEEDBACK] Arquivo não pôde ser lido.`);
         }
 
         outputChannel.appendLine("─".repeat(60));
