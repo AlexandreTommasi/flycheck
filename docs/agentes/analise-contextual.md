@@ -98,16 +98,38 @@ Trocar por modelo mais capaz antes da entrega final — ver TODO em `anthropic.t
 
 ```typescript
 interface Finding {
-  id: string;                    // sha256(file + startLine + category)[0:12]
+  id: string;                    // sha256(file + startLine + category)[0:12], calculado APÓS expansão
   file: string;                  // caminho absoluto do arquivo
-  startLine: number;
-  endLine: number;
+  startLine: number;             // início do statement/Declaration que contém o problema
+  endLine: number;               // fim do mesmo bloco
   severity: "critical" | "important" | "suggestion";
   category: string;              // texto livre em kebab-case
   origin: "analysis";            // sempre "analysis" para achados deste agente
   technicalDescription: string;
 }
 ```
+
+## Regra do bloco exato
+
+O agente aplica três transformações a cada achado bruto devolvido pelo LLM:
+
+1. **Validação de bounds**: se `startLine < 1` ou `startLine > totalLines`,
+   o achado é descartado com um evento `api-exception` via `onError`. Nunca
+   lança exceção por isso.
+
+2. **Expansão**: `expandToBlock` encontra o menor *statement* ou *Declaration*
+   da AST que contém o range reportado pelo LLM. O `id` é recalculado com o
+   `startLine` expandido.
+
+3. **Deduplicação**: achados do mesmo arquivo que, após expansão, resultam no
+   mesmo `id` (mesma categoria no mesmo bloco) são deduplicados — mantém-se o
+   de maior severidade, com aviso no stderr.
+
+## Numeração de linha no prompt
+
+O código enviado ao LLM é prefixado com números de linha no formato
+`"N | código"`. A instrução de grounding no prompt instrui o modelo a usar
+esses números nos campos `startLine`/`endLine`, reduzindo erros de contagem.
 
 ---
 
