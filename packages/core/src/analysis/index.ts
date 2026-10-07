@@ -3,6 +3,7 @@ import { findFiles } from "../triage/files";
 import { Finding, generateFindingId } from "../types";
 import type { ErrorReporter } from "../logging/types";
 import type { AIProvider } from "../providers/types";
+import { expandToBlock, deduplicateFindings } from "../shared/expandToBlock";
 
 /** First lines of a stack trace — enough to locate the failure, no payload. */
 function shortStack(error: unknown, lines = 3): string | undefined {
@@ -51,18 +52,37 @@ export async function analyzeProject(
       throw err;
     }
 
+    const totalLines = code.split("\n").length;
+    const fileFindings: Finding[] = [];
+
     for (const raw of rawFindings) {
-      result.push({
-        id: generateFindingId(file, raw.startLine, raw.category),
+      if (raw.startLine < 1 || raw.startLine > totalLines) {
+        onError?.({
+          errorType: "api-exception",
+          provider: providerName(provider),
+          file,
+          message: `Finding discarded: startLine ${raw.startLine} is out of bounds (file has ${totalLines} lines)`,
+        });
+        continue;
+      }
+
+      const { startLine, endLine } = expandToBlock(code, raw.startLine, raw.endLine, {
+        fileName: file,
+      });
+
+      fileFindings.push({
+        id: generateFindingId(file, startLine, raw.category),
         file,
-        startLine: raw.startLine,
-        endLine: raw.endLine,
+        startLine,
+        endLine,
         severity: raw.severity,
         category: raw.category,
         origin: "analysis",
         technicalDescription: raw.technicalDescription,
       });
     }
+
+    result.push(...deduplicateFindings(fileFindings));
   }
 
   return result;

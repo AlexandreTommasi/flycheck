@@ -180,6 +180,105 @@ describe("analyzeProject", () => {
     const provider = new FakeProvider([]);
     await expect(analyzeProject(tempDir, [], provider)).resolves.toEqual([]);
   });
+
+  it("discards finding with startLine out of bounds and reports via onError", async () => {
+    writeFile("app.ts", "const x = 1;\n");
+    const events: ReportedError[] = [];
+
+    const raw: RawFinding = {
+      startLine: 99,
+      endLine: 99,
+      severity: "critical",
+      category: "something",
+      technicalDescription: "Problem on nonexistent line",
+    };
+
+    const provider = new FakeProvider([raw]);
+    const result = await analyzeProject(tempDir, [], provider, (e) => events.push(e));
+
+    expect(result).toHaveLength(0);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.errorType).toBe("api-exception");
+    expect((events[0] as { message: string }).message).toMatch(/out of bounds/);
+  });
+
+  it("expands single-line finding inside multi-line statement", async () => {
+    const code = "const opts = {\n  rejectUnauthorized: false,\n};\n";
+    writeFile("app.js", code);
+
+    const raw: RawFinding = {
+      startLine: 2,
+      endLine: 2,
+      severity: "important",
+      category: "tls-disabled",
+      technicalDescription: "TLS validation disabled",
+    };
+
+    const provider = new FakeProvider([raw]);
+    const result = await analyzeProject(tempDir, [], provider);
+
+    expect(result).toHaveLength(1);
+    const f = result[0]!;
+    expect(f.startLine).toBe(1);
+    expect(f.endLine).toBe(3);
+  });
+
+  it("deduplicates findings that expand to the same block, keeping higher severity", async () => {
+    const code = "const opts = {\n  hostname: 'x',\n  rejectUnauthorized: false,\n};\n";
+    writeFile("app.js", code);
+
+    const raw: RawFinding[] = [
+      {
+        startLine: 2,
+        endLine: 2,
+        severity: "suggestion",
+        category: "tls-disabled",
+        technicalDescription: "Low severity description",
+      },
+      {
+        startLine: 3,
+        endLine: 3,
+        severity: "important",
+        category: "tls-disabled",
+        technicalDescription: "Higher severity description",
+      },
+    ];
+
+    const provider = new FakeProvider(raw);
+    const result = await analyzeProject(tempDir, [], provider);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]!.severity).toBe("important");
+    expect(result[0]!.technicalDescription).toBe("Higher severity description");
+  });
+
+  it("generates unique ids for findings on different lines", async () => {
+    writeFile("app.ts", "eval(x);\neval(y);");
+
+    const raw: RawFinding[] = [
+      {
+        startLine: 1,
+        endLine: 1,
+        severity: "critical",
+        category: "dangerous-eval",
+        technicalDescription: "eval on line 1",
+      },
+      {
+        startLine: 2,
+        endLine: 2,
+        severity: "critical",
+        category: "dangerous-eval",
+        technicalDescription: "eval on line 2",
+      },
+    ];
+
+    const provider = new FakeProvider(raw);
+    const result = await analyzeProject(tempDir, [], provider);
+
+    expect(result).toHaveLength(2);
+    const ids = result.map((f) => f.id);
+    expect(new Set(ids).size).toBe(2);
+  });
 });
 
 // ---------------------------------------------------------------------------

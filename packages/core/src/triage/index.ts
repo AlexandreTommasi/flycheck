@@ -2,6 +2,7 @@ import { Finding } from "../types";
 import { findFiles } from "./files";
 import { detectDangerousPatterns } from "./dangerousPatterns";
 import { detectSecrets } from "./secrets";
+import { deduplicateFindings } from "../shared/expandToBlock";
 
 // Re-exported so orchestrators can count the files a run covered (`totalFiles`
 // in the run summary) using exactly the same discovery rules as the scan.
@@ -20,5 +21,5 @@ export async function scanWorkspace(rootPath: string): Promise<Finding[]> {
     })
   );
 
-  return results.flat();
+  return deduplicateFindings(results.flat());
 }
