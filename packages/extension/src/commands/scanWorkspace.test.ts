@@ -97,9 +97,8 @@ describe("registerScanWorkspaceCommand", () => {
 
     const fakeFeedback: EducationalFeedback = {
       findingId: "triage-1",
-      whatIsWrong: "Concatenação direta de input em SQL",
-      whyItMatters: "Permite que atacantes manipulem o comando SQL",
-      realWorldConsequence: "Vazamento de dados do banco de usuários",
+      flySpeech:
+        "Pousei aqui porque o input vai direto no SQL. Isso deixa atacantes reescreverem seu banco.",
       socraticQuestion: "Como parâmetros nomeados previnem essa injeção?",
       suggestedFix: "Use db.query('SELECT * FROM users WHERE id = $1', [id])",
     };
@@ -133,7 +132,7 @@ describe("registerScanWorkspaceCommand", () => {
       expect.stringContaining("RESULTADO DA ANÁLISE FLYCHECK")
     );
     expect(mockOutputChannel.appendLine).toHaveBeenCalledWith(
-      expect.stringContaining("O que está errado: Concatenação direta de input em SQL")
+      expect.stringContaining("Mosca diz: Pousei aqui porque o input vai direto no SQL")
     );
     expect(mockOutputChannel.appendLine).toHaveBeenCalledWith(
       expect.stringContaining("Pense nisso: Como parâmetros nomeados previnem essa injeção?")

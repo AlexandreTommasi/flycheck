@@ -14,18 +14,14 @@ function addUsage(acc: TokenUsage, delta: TokenUsage): TokenUsage {
   };
 }
 
-// Matches XML close-tags without a space after "</" (e.g. "</socraticQuestion>", "</anraticQuestion>")
-// and the Anthropic internal XML parameter format (e.g. "<parameter name=...>").
-// Either pattern in a field value indicates a malformed or truncated tool call response.
-const SUSPICIOUS_MARKUP_RE = /(<\/\S|<parameter\s)/;
+// Matches Anthropic internal XML/tool-call leakage patterns only.
+// Intentionally narrow: common HTML like </div> must NOT be flagged.
+const SUSPICIOUS_MARKUP_RE =
+  /(<parameter\b|<\/parameter\b|<antml[_:]|<\/?invoke\b|<function_calls\b)/i;
 
-const REQUIRED_FIELDS: Array<keyof RawFeedback> = [
-  "whatIsWrong",
-  "whyItMatters",
-  "realWorldConsequence",
-  "socraticQuestion",
-  "suggestedFix",
-];
+const FLY_SPEECH_MAX_CHARS = 400;
+
+const REQUIRED_FIELDS: Array<keyof RawFeedback> = ["flySpeech", "socraticQuestion", "suggestedFix"];
 
 /**
  * Returns the names of the fields that failed validation — empty means valid.
@@ -45,6 +41,10 @@ export function findInvalidFields(raw: unknown): string[] {
   for (const field of REQUIRED_FIELDS) {
     const value = record[field];
     if (typeof value !== "string" || value.trim() === "" || SUSPICIOUS_MARKUP_RE.test(value)) {
+      invalid.push(field);
+      continue;
+    }
+    if (field === "flySpeech" && value.length > FLY_SPEECH_MAX_CHARS) {
       invalid.push(field);
     }
   }
@@ -97,9 +97,7 @@ export async function generateFeedback(
         status: "ok",
         feedback: {
           findingId: finding.id,
-          whatIsWrong: raw.whatIsWrong,
-          whyItMatters: raw.whyItMatters,
-          realWorldConsequence: raw.realWorldConsequence,
+          flySpeech: raw.flySpeech,
           socraticQuestion: raw.socraticQuestion,
           suggestedFix: raw.suggestedFix,
         },

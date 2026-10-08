@@ -17,9 +17,7 @@ export interface RawFinding {
 }
 
 export interface RawFeedback {
-  whatIsWrong: string;
-  whyItMatters: string;
-  realWorldConsequence: string;
+  flySpeech: string;
   socraticQuestion: string;
   suggestedFix: string;
 }

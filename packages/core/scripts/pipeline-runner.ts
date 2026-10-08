@@ -9,7 +9,7 @@ import * as readline from "readline";
 import * as path from "path";
 import { AnthropicProvider } from "../src/providers/anthropic";
 import { scanWorkspace, findFiles } from "../src/triage/index";
-import { analyzeProject } from "../src/analysis/index";
+import { analyzeProject, FEEDBACK_SEVERITIES } from "../src/analysis/index";
 import { generateFeedback } from "../src/feedback/index";
 import { createRunLogger } from "../src/logging/runLogger";
 import type { Finding, EducationalFeedback } from "../src/types";
@@ -49,11 +49,9 @@ export function printFeedback(finding: Finding, feedback: EducationalFeedback) {
   console.log(`Category: ${finding.category}`);
   console.log(`ID: ${finding.id}`);
   console.log(`${"─".repeat(70)}`);
-  console.log(`What's wrong:\n  ${feedback.whatIsWrong}`);
-  console.log(`\nWhy it matters:\n  ${feedback.whyItMatters}`);
-  console.log(`\nReal-world consequence:\n  ${feedback.realWorldConsequence}`);
-  console.log(`\nThink about it:\n  ${feedback.socraticQuestion}`);
-  console.log(`\nSuggested fix:\n  ${feedback.suggestedFix}`);
+  console.log(`Mosca diz:\n  ${feedback.flySpeech}`);
+  console.log(`\nPense nisso:\n  ${feedback.socraticQuestion}`);
+  console.log(`\nSugestão:\n  ${feedback.suggestedFix}`);
 }
 
 export function buildCodeMap(findings: Finding[]): Map<string, string> {
@@ -186,8 +184,10 @@ export async function runPipeline(
     return;
   }
 
-  // Apply severity ordering before capping with maxFindings
-  const sortedFindings = sortBySeverity(allFindings);
+  // Apply severity ordering; filter to FEEDBACK_SEVERITIES; then cap with maxFindings.
+  const sortedFindings = sortBySeverity(allFindings).filter((f) =>
+    FEEDBACK_SEVERITIES.has(f.severity)
+  );
   const findingsToProcess =
     maxFindings !== null ? sortedFindings.slice(0, maxFindings) : sortedFindings;
 

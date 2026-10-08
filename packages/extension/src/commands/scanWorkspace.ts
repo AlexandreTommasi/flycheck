@@ -114,9 +114,7 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
         );
 
         if (feedback) {
-          outputChannel.appendLine(`O que está errado: ${feedback.whatIsWrong}`);
-          outputChannel.appendLine(`Por que importa: ${feedback.whyItMatters}`);
-          outputChannel.appendLine(`Consequência real: ${feedback.realWorldConsequence}`);
+          outputChannel.appendLine(`Mosca diz: ${feedback.flySpeech}`);
           outputChannel.appendLine(`Pense nisso: ${feedback.socraticQuestion}`);
           outputChannel.appendLine(`Sugestão: ${feedback.suggestedFix}`);
         } else if (feedbackFailedIds.has(finding.id)) {

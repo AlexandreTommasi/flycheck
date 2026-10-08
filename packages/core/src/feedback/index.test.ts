@@ -21,11 +21,10 @@ function makeFinding(overrides: Partial<Finding> = {}): Finding {
 
 function makeRawFeedback(overrides: Partial<RawFeedback> = {}): RawFeedback {
   return {
-    whatIsWrong: "The input is used without checking if it is valid.",
-    whyItMatters: "An invalid value could break the calculation silently.",
-    realWorldConsequence: "A user entering a negative number would see a wrong total.",
-    socraticQuestion: "What would happen if someone typed their name in the price field?",
-    suggestedFix: "Add a check: if (typeof amount !== 'number' || amount < 0) throw new Error(...)",
+    flySpeech:
+      "Pousei aqui porque o valor não é validado antes de ser usado. Isso pode causar resultados errados silenciosamente.",
+    socraticQuestion: "Se alguém digitasse o próprio nome no campo de preço, o que aconteceria?",
+    suggestedFix: "if (typeof amount !== 'number' || amount < 0) throw new Error('Valor inválido')",
     ...overrides,
   };
 }
@@ -66,7 +65,7 @@ describe("generateFeedback", () => {
 
   it("maps a single finding to EducationalFeedback with correct findingId", async () => {
     const finding = makeFinding({ id: "findingid0001" });
-    const raw = makeRawFeedback({ whatIsWrong: "Custom explanation" });
+    const raw = makeRawFeedback({ flySpeech: "Fala personalizada da mosca." });
     const provider = new FakeProvider(new Map([["findingid0001", raw]]));
 
     const result = await generateFeedback(
@@ -78,9 +77,7 @@ describe("generateFeedback", () => {
     expect(result).toHaveLength(1);
     const fb = result[0]!;
     expect(fb.findingId).toBe("findingid0001");
-    expect(fb.whatIsWrong).toBe("Custom explanation");
-    expect(fb.whyItMatters).toBe(raw.whyItMatters);
-    expect(fb.realWorldConsequence).toBe(raw.realWorldConsequence);
+    expect(fb.flySpeech).toBe("Fala personalizada da mosca.");
     expect(fb.socraticQuestion).toBe(raw.socraticQuestion);
     expect(fb.suggestedFix).toBe(raw.suggestedFix);
   });
@@ -92,9 +89,9 @@ describe("generateFeedback", () => {
 
     const provider = new FakeProvider(
       new Map([
-        ["aaaa00000001", makeRawFeedback({ whatIsWrong: "Problem A" })],
-        ["bbbb00000002", makeRawFeedback({ whatIsWrong: "Problem B" })],
-        ["cccc00000003", makeRawFeedback({ whatIsWrong: "Problem C" })],
+        ["aaaa00000001", makeRawFeedback({ flySpeech: "Problema A" })],
+        ["bbbb00000002", makeRawFeedback({ flySpeech: "Problema B" })],
+        ["cccc00000003", makeRawFeedback({ flySpeech: "Problema C" })],
       ])
     );
 
@@ -111,11 +108,10 @@ describe("generateFeedback", () => {
       "bbbb00000002",
       "cccc00000003",
     ]);
-    expect(result.map((f) => f.whatIsWrong)).toEqual(["Problem A", "Problem B", "Problem C"]);
+    expect(result.map((f) => f.flySpeech)).toEqual(["Problema A", "Problema B", "Problema C"]);
   });
 
   it("calls provider once per finding (parallel execution)", async () => {
-    // Verify each finding triggers exactly one provider call regardless of resolution order.
     const resolutionOrder: string[] = [];
 
     const findings = [
@@ -124,8 +120,6 @@ describe("generateFeedback", () => {
       makeFinding({ id: "id3", startLine: 3 }),
     ];
 
-    // Stagger resolution: id3 resolves first, id1 last — tests that output order
-    // still matches input order regardless of promise resolution order.
     const delays: Record<string, number> = { id1: 30, id2: 10, id3: 0 };
 
     const parallelProvider: AIProvider = {
@@ -135,22 +129,19 @@ describe("generateFeedback", () => {
       async generateFeedback(finding: Finding): Promise<RawFeedback> {
         await new Promise((resolve) => setTimeout(resolve, delays[finding.id] ?? 0));
         resolutionOrder.push(finding.id);
-        return makeRawFeedback({ whatIsWrong: `Feedback for ${finding.id}` });
+        return makeRawFeedback({ flySpeech: `Feedback for ${finding.id}` });
       },
     };
 
     const code = new Map([["/project/app.ts", "const x = 1;"]]);
     const result = await generateFeedback(findings, code, parallelProvider);
 
-    // All three were called
     expect(result).toHaveLength(3);
-
-    // Promises resolved out of order (id3 → id2 → id1) but output is in input order
     expect(resolutionOrder).toEqual(["id3", "id2", "id1"]);
     expect(result.map((f) => f.findingId)).toEqual(["id1", "id2", "id3"]);
-    expect(result[0]!.whatIsWrong).toBe("Feedback for id1");
-    expect(result[1]!.whatIsWrong).toBe("Feedback for id2");
-    expect(result[2]!.whatIsWrong).toBe("Feedback for id3");
+    expect(result[0]!.flySpeech).toBe("Feedback for id1");
+    expect(result[1]!.flySpeech).toBe("Feedback for id2");
+    expect(result[2]!.flySpeech).toBe("Feedback for id3");
   });
 
   it("passes the correct file code for each finding", async () => {
@@ -207,7 +198,7 @@ describe("generateFeedback", () => {
         if (finding.id === "bad002") {
           throw new Error("LLM call failed");
         }
-        return makeRawFeedback({ whatIsWrong: "Valid feedback" });
+        return makeRawFeedback({ flySpeech: "Feedback válido da mosca." });
       },
     };
 
@@ -215,38 +206,53 @@ describe("generateFeedback", () => {
 
     expect(result).toHaveLength(1);
     expect(result[0]!.findingId).toBe("good001");
-    expect(result[0]!.whatIsWrong).toBe("Valid feedback");
+    expect(result[0]!.flySpeech).toBe("Feedback válido da mosca.");
   });
 
-  it("skips a finding whose feedback has an empty field or suspicious XML markup", async () => {
+  it("skips a finding whose feedback has an empty field", async () => {
     const emptyField = makeFinding({ id: "empty01", startLine: 1 });
-    const xmlMarkup = makeFinding({ id: "xml002", startLine: 2 });
-    const goodFinding = makeFinding({ id: "good03", startLine: 3 });
+    const goodFinding = makeFinding({ id: "good02", startLine: 2 });
     const code = new Map([["/project/app.ts", "const x = 1;"]]);
 
-    const malformedProvider: AIProvider = {
+    const provider: AIProvider = {
       async analyzeCode(): Promise<RawFinding[]> {
         return [];
       },
       async generateFeedback(finding: Finding): Promise<RawFeedback> {
         if (finding.id === "empty01") {
-          return makeRawFeedback({ whatIsWrong: "" });
+          return makeRawFeedback({ flySpeech: "" });
         }
-        if (finding.id === "xml002") {
-          return makeRawFeedback({ suggestedFix: "Use </input> correctly" });
-        }
-        return makeRawFeedback({ whatIsWrong: "Good feedback" });
+        return makeRawFeedback({ flySpeech: "Tudo certo aqui." });
       },
     };
 
-    const result = await generateFeedback(
-      [emptyField, xmlMarkup, goodFinding],
-      code,
-      malformedProvider
-    );
+    const result = await generateFeedback([emptyField, goodFinding], code, provider);
 
     expect(result).toHaveLength(1);
-    expect(result[0]!.findingId).toBe("good03");
+    expect(result[0]!.findingId).toBe("good02");
+  });
+
+  it("skips a finding whose flySpeech exceeds 400 characters", async () => {
+    const longSpeech = makeFinding({ id: "long01", startLine: 1 });
+    const goodFinding = makeFinding({ id: "good02", startLine: 2 });
+    const code = new Map([["/project/app.ts", "const x = 1;"]]);
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(finding: Finding): Promise<RawFeedback> {
+        if (finding.id === "long01") {
+          return makeRawFeedback({ flySpeech: "x".repeat(401) });
+        }
+        return makeRawFeedback();
+      },
+    };
+
+    const result = await generateFeedback([longSpeech, goodFinding], code, provider);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]!.findingId).toBe("good02");
   });
 });
 
@@ -259,17 +265,35 @@ describe("findInvalidFields", () => {
     expect(findInvalidFields(makeRawFeedback({ suggestedFix: "   " }))).toEqual(["suggestedFix"]);
   });
 
-  it("names every field carrying suspicious XML markup", () => {
-    const invalid = findInvalidFields(
-      makeRawFeedback({ whatIsWrong: "Use </input>", socraticQuestion: "<parameter name=x>" })
-    );
+  it("rejects flySpeech exceeding 400 characters", () => {
+    expect(findInvalidFields(makeRawFeedback({ flySpeech: "x".repeat(401) }))).toEqual([
+      "flySpeech",
+    ]);
+  });
 
-    expect(invalid).toEqual(["whatIsWrong", "socraticQuestion"]);
+  it("accepts flySpeech of exactly 400 characters", () => {
+    expect(findInvalidFields(makeRawFeedback({ flySpeech: "x".repeat(400) }))).toEqual([]);
+  });
+
+  it("names every field carrying suspicious XML/tool-call markup", () => {
+    const invalid = findInvalidFields(
+      makeRawFeedback({
+        flySpeech: "texto com <parameter name=x>",
+        socraticQuestion: "ok",
+      })
+    );
+    expect(invalid).toEqual(["flySpeech"]);
+  });
+
+  it("accepts common HTML like </div> in suggestedFix", () => {
+    expect(
+      findInvalidFields(makeRawFeedback({ suggestedFix: "Troque por <div> em vez de </script>" }))
+    ).toEqual([]);
   });
 
   it("treats a non-object response as entirely invalid", () => {
-    expect(findInvalidFields("não é um objeto")).toHaveLength(5);
-    expect(findInvalidFields(null)).toHaveLength(5);
+    expect(findInvalidFields("não é um objeto")).toHaveLength(3);
+    expect(findInvalidFields(null)).toHaveLength(3);
   });
 });
 
@@ -297,7 +321,7 @@ describe("generateFeedback — error reporting", () => {
         throw new TruncatedResponseError(
           { findingId: "trunc001", category: "sql-injection", file: "/project/app.ts" },
           "max_tokens",
-          '[{"type":"tool_use","input":{"whatIsWrong":"O código conca'
+          '[{"type":"tool_use","input":{"flySpeech":"Pousei aqui porq'
         );
       },
     };
@@ -314,7 +338,7 @@ describe("generateFeedback — error reporting", () => {
       file: "/project/app.ts",
       stopReason: "max_tokens",
     });
-    expect((event as { rawResponse: string }).rawResponse).toContain("O código conca");
+    expect((event as { rawResponse: string }).rawResponse).toContain("Pousei aqui porq");
   });
 
   it("reports a validation failure listing the offending fields", async () => {
@@ -339,8 +363,7 @@ describe("generateFeedback — error reporting", () => {
       category: "unsafe-innerHTML",
       invalidFields: ["suggestedFix"],
     });
-    // The raw object is kept so the team can see exactly what the model returned.
-    expect((events[0] as { rawResponse: string }).rawResponse).toContain("whatIsWrong");
+    expect((events[0] as { rawResponse: string }).rawResponse).toContain("flySpeech");
   });
 
   it("reports a malformed response as a validation failure", async () => {
@@ -398,7 +421,7 @@ describe("generateFeedback — error reporting", () => {
         return [];
       },
       async generateFeedback(finding: Finding): Promise<RawFeedback> {
-        if (finding.id === "bad001") return makeRawFeedback({ whyItMatters: "" });
+        if (finding.id === "bad001") return makeRawFeedback({ flySpeech: "" });
         return makeRawFeedback();
       },
     };
