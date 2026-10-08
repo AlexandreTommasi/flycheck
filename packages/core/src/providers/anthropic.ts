@@ -9,8 +9,8 @@ import type { AIProvider, RawFeedback, RawFinding, TokenUsage } from "./types";
 const MODEL = "claude-haiku-4-5-20251001";
 
 // Haiku-4-5 pricing per million tokens — update these constants if Anthropic changes pricing.
-const HAIKU_4_5_INPUT_PER_MTOK = 0.8;
-const HAIKU_4_5_OUTPUT_PER_MTOK = 4.0;
+const HAIKU_4_5_INPUT_PER_MTOK = 1.0;
+const HAIKU_4_5_OUTPUT_PER_MTOK = 5.0;
 const HAIKU_4_5_CACHE_WRITE_PER_MTOK = 1.0;
 const HAIKU_4_5_CACHE_READ_PER_MTOK = 0.08;
 
@@ -77,42 +77,27 @@ const REPORT_FINDINGS_TOOL = {
 const PROVIDE_FEEDBACK_TOOL = {
   name: "provide_feedback",
   description:
-    "Provides educational feedback for a code problem, explaining it in plain language for someone with no formal programming background.",
+    "Provides short educational feedback for a code problem, as the FlyCheck fly character speaking to a beginner.",
   input_schema: {
     type: "object" as const,
     properties: {
-      whatIsWrong: {
+      flySpeech: {
         type: "string",
         description:
-          "Clear explanation of what the problem is, in plain language (no jargon without explanation)",
-      },
-      whyItMatters: {
-        type: "string",
-        description: "Why this problem matters and what could go wrong if left unfixed",
-      },
-      realWorldConsequence: {
-        type: "string",
-        description:
-          "A concrete, relatable real-world scenario showing the consequence of this problem",
+          "The fly speaking in first person: what is wrong and why it matters, max 2 short sentences (~20 words each), plain Portuguese for a total beginner.",
       },
       socraticQuestion: {
         type: "string",
         description:
-          "A thought-provoking question that guides the developer to discover the solution themselves",
+          "One thought-provoking question that guides the developer to think about what can go wrong.",
       },
       suggestedFix: {
         type: "string",
         description:
-          "A specific, actionable suggestion for fixing the problem in the actual code shown",
+          "Max 3 lines of code plus at most 1 sentence of context, based only on the code shown.",
       },
     },
-    required: [
-      "whatIsWrong",
-      "whyItMatters",
-      "realWorldConsequence",
-      "socraticQuestion",
-      "suggestedFix",
-    ],
+    required: ["flySpeech", "socraticQuestion", "suggestedFix"],
     additionalProperties: false,
   },
 };
@@ -182,16 +167,12 @@ export class AnthropicProvider implements AIProvider {
     const client = new Anthropic({ apiKey });
     const userContent = buildFeedbackUserContent(finding, code, language);
 
-    // max_tokens = 1500: o Feedback usa 5 campos de ~100–200 palavras cada (~150–300 tokens/campo),
-    // totalizando ~750–1500 tokens de output. 1500 garante margem sem desperdiçar janela de contexto.
-    // Se stop_reason === "max_tokens" for observado com frequência, aumente este valor.
-    //
-    // Prompt caching: FEEDBACK_SYSTEM_PROMPT (~1150 tokens, acima do mínimo de 1024 para haiku-4-5)
-    // é marcado como ephemeral. O prefixo estático da Análise (~870 tokens) está abaixo do mínimo
-    // e não foi cacheado.
+    // max_tokens = 500: flySpeech (~250 chars) + socraticQuestion (~100 chars) + suggestedFix (~3
+    // linhas de código) totalizam no máximo ~250 tokens de output com boa margem.
+    // Se stop_reason === "max_tokens" for observado, aumente.
     const response = await client.messages.create({
       model: MODEL,
-      max_tokens: 1500,
+      max_tokens: 500,
       system: [
         {
           type: "text",
