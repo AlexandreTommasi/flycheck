@@ -6,7 +6,7 @@ import type { Finding } from "../types";
 import type { ReportedError } from "../logging/types";
 import type { AIProvider, RawFeedback, RawFinding } from "../providers/types";
 import { getProvider } from "../providers";
-import { analyzeProject } from "./index";
+import { analyzeProject, MAX_FINDINGS_PER_FILE, FEEDBACK_SEVERITIES } from "./index";
 
 class FakeProvider implements AIProvider {
   constructor(private readonly returns: RawFinding[]) {}
@@ -278,6 +278,55 @@ describe("analyzeProject", () => {
     expect(result).toHaveLength(2);
     const ids = result.map((f) => f.id);
     expect(new Set(ids).size).toBe(2);
+  });
+
+  it("caps findings per file at MAX_FINDINGS_PER_FILE, keeping highest severity", async () => {
+    const code = Array.from({ length: 10 }, (_, i) => `const x${i} = ${i};`).join("\n");
+    writeFile("app.ts", code);
+
+    const raw: RawFinding[] = [
+      {
+        startLine: 1,
+        endLine: 1,
+        severity: "suggestion",
+        category: "cat",
+        technicalDescription: "s1",
+      },
+      {
+        startLine: 2,
+        endLine: 2,
+        severity: "important",
+        category: "cat",
+        technicalDescription: "s2",
+      },
+      {
+        startLine: 3,
+        endLine: 3,
+        severity: "critical",
+        category: "cat",
+        technicalDescription: "s3",
+      },
+      {
+        startLine: 4,
+        endLine: 4,
+        severity: "important",
+        category: "cat",
+        technicalDescription: "s4",
+      },
+    ];
+
+    const provider = new FakeProvider(raw);
+    const result = await analyzeProject(tempDir, [], provider);
+
+    expect(result.length).toBeLessThanOrEqual(MAX_FINDINGS_PER_FILE);
+    expect(result.some((f) => f.technicalDescription === "s1")).toBe(false);
+    expect(result.some((f) => f.technicalDescription === "s3")).toBe(true);
+  });
+
+  it("FEEDBACK_SEVERITIES does not include suggestion", () => {
+    expect(FEEDBACK_SEVERITIES.has("critical")).toBe(true);
+    expect(FEEDBACK_SEVERITIES.has("important")).toBe(true);
+    expect(FEEDBACK_SEVERITIES.has("suggestion")).toBe(false);
   });
 });
 

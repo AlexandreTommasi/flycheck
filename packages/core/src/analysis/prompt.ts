@@ -50,6 +50,16 @@ Before including any finding, ask: "Does this affect observable behavior — wro
 
 If the file is clearly incomplete scaffolding — empty classes, functions that only call an API without processing data, placeholder returns, TODO comments — do not generate a long list of hypothetical "best practice" findings for code that does not do anything yet. Returning an empty or near-empty list for this kind of file is correct and expected.
 
+**Noise filter — the following are NOT worth reporting unless they directly cause a security vulnerability or break the common use case:**
+- Missing defensive parameter validation (e.g. "this function doesn't check if x is null") when the call site in scope already guarantees valid input or when the failure would simply throw and stop execution cleanly.
+- Absent try/catch blocks, unless the unhandled rejection silently corrupts state or swallows a critical error that the user can never recover from.
+- Naming conventions, code style, or optional refactoring improvements.
+- Incomplete error messages or missing logging.
+
+**Severity calibration:**
+- Use "critical" ONLY when the problem allows an attacker to exploit the system, exposes credentials/secrets, or causes irreversible data loss. JSON.parse without try/catch, incomplete configuration, and similar issues are at most "important" or "suggestion".
+- If a file is correct and has no real problems, call the tool with an empty list. Returning an empty list is the right answer for a clean file.
+
 ## Examples to calibrate what counts as a good finding
 
 GOOD (specific, grounded, real impact):

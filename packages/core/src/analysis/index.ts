@@ -5,6 +5,18 @@ import type { ErrorReporter } from "../logging/types";
 import type { AIProvider, TokenUsage } from "../providers/types";
 import { expandToBlock, deduplicateFindings } from "../shared/expandToBlock";
 
+// Safety net applied after the LLM response — configurable constants.
+// MAX_FINDINGS_PER_FILE caps findings from analysis per file (keeps highest severity).
+// FEEDBACK_SEVERITIES controls which severities are forwarded to the Feedback agent.
+export const MAX_FINDINGS_PER_FILE = 3;
+export const FEEDBACK_SEVERITIES = new Set<Finding["severity"]>(["critical", "important"]);
+
+const SEVERITY_ORDER: Record<Finding["severity"], number> = {
+  critical: 0,
+  important: 1,
+  suggestion: 2,
+};
+
 function addUsage(acc: TokenUsage, delta: TokenUsage): TokenUsage {
   return {
     inputTokens: acc.inputTokens + delta.inputTokens,
@@ -99,7 +111,12 @@ export async function analyzeProject(
       });
     }
 
-    result.push(...deduplicateFindings(fileFindings));
+    const deduplicated = deduplicateFindings(fileFindings);
+    // Safety net: cap per-file findings at MAX_FINDINGS_PER_FILE, keeping highest severity.
+    const capped = [...deduplicated]
+      .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
+      .slice(0, MAX_FINDINGS_PER_FILE);
+    result.push(...capped);
   }
 
   onTotalUsage?.(accUsage);
