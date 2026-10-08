@@ -1,5 +1,13 @@
 import type { Finding, SupportedLanguage } from "../types";
 
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheCreationTokens?: number;
+  cacheReadTokens?: number;
+  estimatedCostUsd: number;
+}
+
 export interface RawFinding {
   startLine: number;
   endLine: number;
@@ -17,10 +25,16 @@ export interface RawFeedback {
 }
 
 export interface AIProvider {
-  analyzeCode(code: string, triageFindings: Finding[], fileName: string): Promise<RawFinding[]>;
+  analyzeCode(
+    code: string,
+    triageFindings: Finding[],
+    fileName: string,
+    onUsage?: (usage: TokenUsage) => void
+  ): Promise<RawFinding[]>;
   generateFeedback(
     finding: Finding,
     code: string,
-    language: SupportedLanguage
+    language: SupportedLanguage,
+    onUsage?: (usage: TokenUsage) => void
   ): Promise<RawFeedback>;
 }

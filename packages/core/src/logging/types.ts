@@ -1,5 +1,14 @@
 import type { SupportedLanguage } from "../types";
 
+/** Token and cost totals for one agent across all its LLM calls in a single run. */
+export interface AgentTokenSummary {
+  inputTokens: number;
+  outputTokens: number;
+  cacheCreationTokens: number;
+  cacheReadTokens: number;
+  estimatedCostUsd: number;
+}
+
 /**
  * One line of `runs.jsonl` — a statistical summary of a single pipeline run.
  *
@@ -20,6 +29,8 @@ export interface RunSummary {
   findingsBySeverity: Record<"critical" | "important" | "suggestion", number>;
   language: SupportedLanguage;
   durationMs: number;
+  analysisTokens?: AgentTokenSummary;
+  feedbackTokens?: AgentTokenSummary;
 }
 
 /** Fields shared by every line of `errors.jsonl`. */

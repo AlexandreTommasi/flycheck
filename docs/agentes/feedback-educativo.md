@@ -2,7 +2,7 @@
 
 **Tipo:** LLM (usa modelo de linguagem)
 **Pacote:** `packages/core/src/feedback/`
-**Ponto de entrada:** `generateFeedback(findings, code, provider, language?, onError?): Promise<EducationalFeedback[]>`
+**Ponto de entrada:** `generateFeedback(findings, code, provider, language?, onError?, onTotalUsage?): Promise<EducationalFeedback[]>`
 
 ---
 
@@ -33,7 +33,8 @@ export async function generateFeedback(
   code: Map<string, string>,
   provider: AIProvider,
   language: SupportedLanguage = "pt-BR",
-  onError?: ErrorReporter
+  onError?: ErrorReporter,
+  onTotalUsage?: (usage: TokenUsage) => void
 ): Promise<EducationalFeedback[]>
 ```
 
@@ -45,6 +46,7 @@ export async function generateFeedback(
 - `onError` — callback opcional chamado a cada achado descartado (ver
   [Reporte de erros](#reporte-de-erros)). Omitir não muda o comportamento: o
   agente continua avisando no `console.warn` e seguindo com os demais achados.
+- `onTotalUsage` — callback opcional chamado com a soma dos tokens consumidos em todos os achados após o processamento paralelo. Recebe um `TokenUsage` com `inputTokens`, `outputTokens`, `estimatedCostUsd` e campos de cache opcionais.
 
 O agente também exporta `findInvalidFields(raw): string[]`, usado internamente
 pela validação e testável isoladamente.
@@ -93,11 +95,14 @@ sistematicamente numa certa categoria.
 ## Contexto de código enviado ao LLM
 
 O agente não envia o arquivo inteiro para cada chamada — extrai um trecho de
-contexto ao redor do problema:
+contexto ao redor do problema via `extractCodeContext()` em `src/feedback/prompt.ts`:
 
 - **Arquivo pequeno (≤ 40 linhas):** envia o arquivo inteiro
 - **Arquivo maior:** envia `startLine − 5` até `endLine + 5` (5 linhas de
   contexto antes e depois do trecho problemático)
+
+Todas as linhas retornadas têm o número de linha prefixado (`"42 | código"`),
+o que permite ao modelo referenciar linhas exatas no `suggestedFix`.
 
 Essa escolha equilibra contexto suficiente para o modelo entender o problema
 com economia de tokens (e foco na explicação certa).
@@ -135,8 +140,8 @@ O método `generateFeedback` foi adicionado à interface `AIProvider`:
 ```typescript
 // packages/core/src/providers/types.ts
 interface AIProvider {
-  analyzeCode(code: string, triageFindings: Finding[], fileName: string): Promise<RawFinding[]>;
-  generateFeedback(finding: Finding, code: string, language: SupportedLanguage): Promise<RawFeedback>;
+  analyzeCode(code: string, triageFindings: Finding[], fileName: string, onUsage?: (usage: TokenUsage) => void): Promise<RawFinding[]>;
+  generateFeedback(finding: Finding, code: string, language: SupportedLanguage, onUsage?: (usage: TokenUsage) => void): Promise<RawFeedback>;
 }
 ```
 
@@ -157,6 +162,18 @@ texto livre.
 
 **Modelo atual:** `claude-haiku-4-5-20251001` (barato para desenvolvimento).
 Trocar por modelo mais capaz antes da entrega final — ver TODO em `anthropic.ts`.
+
+**`max_tokens`:** 1500. O Feedback gera 5 campos de ~100–200 palavras (~150–300
+tokens/campo), totalizando ~750–1500 tokens de output. 1500 garante margem sem
+desperdiçar janela de contexto (valor anterior era 4096).
+
+**Prompt caching:** o sistema de prompt do Feedback (`FEEDBACK_SYSTEM_PROMPT`,
+exportado de `src/feedback/prompt.ts`) é marcado com
+`cache_control: { type: "ephemeral" }` na chamada ao `AnthropicProvider`. Com
+~1150 tokens, está acima do mínimo de 1024 exigido pelo haiku-4-5 para caching.
+O prefixo estático da Análise Contextual (~870 tokens) está abaixo desse mínimo
+e não é cacheado. Em execuções com muitos achados, o cache reduz
+substancialmente o custo das chamadas repetidas ao mesmo prompt de sistema.
 
 ---
 

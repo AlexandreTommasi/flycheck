@@ -1,7 +1,18 @@
 import type { EducationalFeedback, Finding, SupportedLanguage } from "../types";
 import type { ErrorReporter } from "../logging/types";
 import { MalformedResponseError, TruncatedResponseError } from "../providers/errors";
-import type { AIProvider, RawFeedback } from "../providers/types";
+import type { AIProvider, RawFeedback, TokenUsage } from "../providers/types";
+
+function addUsage(acc: TokenUsage, delta: TokenUsage): TokenUsage {
+  return {
+    inputTokens: acc.inputTokens + delta.inputTokens,
+    outputTokens: acc.outputTokens + delta.outputTokens,
+    cacheCreationTokens:
+      (acc.cacheCreationTokens ?? 0) + (delta.cacheCreationTokens ?? 0) || undefined,
+    cacheReadTokens: (acc.cacheReadTokens ?? 0) + (delta.cacheReadTokens ?? 0) || undefined,
+    estimatedCostUsd: acc.estimatedCostUsd + delta.estimatedCostUsd,
+  };
+}
 
 // Matches XML close-tags without a space after "</" (e.g. "</socraticQuestion>", "</anraticQuestion>")
 // and the Anthropic internal XML parameter format (e.g. "<parameter name=...>").
@@ -61,16 +72,21 @@ export async function generateFeedback(
   code: Map<string, string>,
   provider: AIProvider,
   language: SupportedLanguage = "pt-BR",
-  onError?: ErrorReporter
+  onError?: ErrorReporter,
+  onTotalUsage?: (usage: TokenUsage) => void
 ): Promise<EducationalFeedback[]> {
   if (findings.length === 0) {
     return [];
   }
 
+  let accUsage: TokenUsage = { inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
+
   const settled = await Promise.allSettled(
     findings.map(async (finding): Promise<FeedbackOutcome> => {
       const fileCode = code.get(finding.file) ?? "";
-      const raw = await provider.generateFeedback(finding, fileCode, language);
+      const raw = await provider.generateFeedback(finding, fileCode, language, (u) => {
+        accUsage = addUsage(accUsage, u);
+      });
 
       const invalidFields = findInvalidFields(raw);
       if (invalidFields.length > 0) {
@@ -168,5 +184,6 @@ export async function generateFeedback(
     });
   }
 
+  onTotalUsage?.(accUsage);
   return results;
 }
