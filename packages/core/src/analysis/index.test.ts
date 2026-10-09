@@ -6,7 +6,14 @@ import type { Finding } from "../types";
 import type { ReportedError } from "../logging/types";
 import type { AIProvider, RawFeedback, RawFinding } from "../providers/types";
 import { getProvider } from "../providers";
-import { analyzeProject, MAX_FINDINGS_PER_FILE, FEEDBACK_SEVERITIES } from "./index";
+import {
+  analyzeProject,
+  applyDefensiveFilter,
+  deduplicateByRange,
+  isDefensiveCategory,
+  MAX_FINDINGS_PER_FILE,
+  FEEDBACK_SEVERITIES,
+} from "./index";
 
 class FakeProvider implements AIProvider {
   constructor(private readonly returns: RawFinding[]) {}
@@ -280,7 +287,7 @@ describe("analyzeProject", () => {
     expect(new Set(ids).size).toBe(2);
   });
 
-  it("caps findings per file at MAX_FINDINGS_PER_FILE, keeping highest severity", async () => {
+  it("caps critical/important at MAX_FINDINGS_PER_FILE per file; suggestions are uncapped", async () => {
     const code = Array.from({ length: 10 }, (_, i) => `const x${i} = ${i};`).join("\n");
     writeFile("app.ts", code);
 
@@ -318,15 +325,201 @@ describe("analyzeProject", () => {
     const provider = new FakeProvider(raw);
     const result = await analyzeProject(tempDir, [], provider);
 
-    expect(result.length).toBeLessThanOrEqual(MAX_FINDINGS_PER_FILE);
-    expect(result.some((f) => f.technicalDescription === "s1")).toBe(false);
+    // critical/important capped at MAX_FINDINGS_PER_FILE; suggestion stays
+    const critImp = result.filter((f) => f.severity !== "suggestion");
+    expect(critImp.length).toBeLessThanOrEqual(MAX_FINDINGS_PER_FILE);
+    // s3 (critical) must survive the cap
     expect(result.some((f) => f.technicalDescription === "s3")).toBe(true);
+    // s1 (suggestion) is now kept (not counted against the cap)
+    expect(result.some((f) => f.technicalDescription === "s1")).toBe(true);
   });
 
   it("FEEDBACK_SEVERITIES does not include suggestion", () => {
     expect(FEEDBACK_SEVERITIES.has("critical")).toBe(true);
     expect(FEEDBACK_SEVERITIES.has("important")).toBe(true);
     expect(FEEDBACK_SEVERITIES.has("suggestion")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// applyDefensiveFilter / isDefensiveCategory
+// ---------------------------------------------------------------------------
+
+function makeAnalysisFinding(
+  file: string,
+  category: string,
+  severity: Finding["severity"],
+  startLine: number,
+  endLine: number = startLine
+): Finding {
+  return {
+    id: `${category}-${startLine}`,
+    file,
+    startLine,
+    endLine,
+    severity,
+    category,
+    origin: "analysis",
+    technicalDescription: `desc for ${category}`,
+  };
+}
+
+function makeTriageFinding(file: string, startLine: number, endLine: number = startLine): Finding {
+  return {
+    id: `triage-${startLine}`,
+    file,
+    startLine,
+    endLine,
+    severity: "critical",
+    category: "sql-injection",
+    origin: "triage",
+    technicalDescription: "triage finding",
+  };
+}
+
+describe("isDefensiveCategory", () => {
+  it("matches exact entries in DEFENSIVE_CATEGORIES", () => {
+    expect(isDefensiveCategory("missing-validation")).toBe(true);
+    expect(isDefensiveCategory("unhandled-error")).toBe(true);
+    expect(isDefensiveCategory("unsafe-data-access")).toBe(true);
+  });
+
+  it("matches via prefix patterns for variants not in the exact list", () => {
+    expect(isDefensiveCategory("missing-something-new")).toBe(true);
+    expect(isDefensiveCategory("unhandled-promise-error")).toBe(true);
+    expect(isDefensiveCategory("unsafe-data-mutation")).toBe(true);
+  });
+
+  it("does not match security/correctness categories", () => {
+    expect(isDefensiveCategory("sql-injection")).toBe(false);
+    expect(isDefensiveCategory("dangerous-eval")).toBe(false);
+    expect(isDefensiveCategory("exposed-secret")).toBe(false);
+    expect(isDefensiveCategory("business-logic-flaw")).toBe(false);
+  });
+});
+
+describe("applyDefensiveFilter", () => {
+  const FILE = "/workspace/app.ts";
+
+  it("downgrades defensive-category finding to suggestion when no triage overlaps", () => {
+    const f = makeAnalysisFinding(FILE, "missing-validation", "important", 5);
+    const { findings, downgradedByCategory } = applyDefensiveFilter([f], []);
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.severity).toBe("suggestion");
+    expect(downgradedByCategory.get("missing-validation")).toBe(1);
+  });
+
+  it("keeps severity when a triage finding overlaps on the same file", () => {
+    const f = makeAnalysisFinding(FILE, "missing-validation", "important", 5, 7);
+    const t = makeTriageFinding(FILE, 6);
+    const { findings, downgradedByCategory } = applyDefensiveFilter([f], [t]);
+
+    expect(findings[0]!.severity).toBe("important");
+    expect(downgradedByCategory.size).toBe(0);
+  });
+
+  it("does not downgrade when triage is in a different file", () => {
+    const f = makeAnalysisFinding(FILE, "missing-error-handling", "important", 3);
+    const t = makeTriageFinding("/workspace/other.ts", 3);
+    const { findings } = applyDefensiveFilter([f], [t]);
+
+    expect(findings[0]!.severity).toBe("suggestion");
+  });
+
+  it("does not modify non-defensive categories", () => {
+    const f = makeAnalysisFinding(FILE, "sql-injection", "critical", 10);
+    const { findings, downgradedByCategory } = applyDefensiveFilter([f], []);
+
+    expect(findings[0]!.severity).toBe("critical");
+    expect(downgradedByCategory.size).toBe(0);
+  });
+
+  it("counts multiple downgrades per category", () => {
+    const f1 = makeAnalysisFinding(FILE, "missing-null-check", "important", 1);
+    const f2 = makeAnalysisFinding(FILE, "missing-null-check", "important", 2);
+    const { downgradedByCategory } = applyDefensiveFilter([f1, f2], []);
+
+    expect(downgradedByCategory.get("missing-null-check")).toBe(2);
+  });
+
+  it("matches defensive prefix (unhandled-*) for a category not in exact list", () => {
+    const f = makeAnalysisFinding(FILE, "unhandled-new-variant", "important", 8);
+    const { findings } = applyDefensiveFilter([f], []);
+
+    expect(findings[0]!.severity).toBe("suggestion");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// deduplicateByRange
+// ---------------------------------------------------------------------------
+
+function makeFinding(
+  file: string,
+  origin: Finding["origin"],
+  severity: Finding["severity"],
+  startLine: number,
+  endLine: number = startLine
+): Finding {
+  return {
+    id: `${origin}-${startLine}`,
+    file,
+    startLine,
+    endLine,
+    severity,
+    category: "example",
+    origin,
+    technicalDescription: "desc",
+  };
+}
+
+describe("deduplicateByRange", () => {
+  const FILE = "/workspace/app.ts";
+
+  it("merges three overlapping findings on the same line into one, keeping highest severity", () => {
+    const f1 = makeFinding(FILE, "triage", "suggestion", 5);
+    const f2 = makeFinding(FILE, "analysis", "important", 5);
+    const f3 = makeFinding(FILE, "analysis", "critical", 5);
+    const result = deduplicateByRange([f1, f2, f3]);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]!.severity).toBe("critical");
+  });
+
+  it("does not merge disjoint ranges", () => {
+    const f1 = makeFinding(FILE, "triage", "critical", 1, 3);
+    const f2 = makeFinding(FILE, "analysis", "important", 5, 7);
+    const result = deduplicateByRange([f1, f2]);
+
+    expect(result).toHaveLength(2);
+  });
+
+  it("prefers triage over analysis on severity tie", () => {
+    const triage = makeFinding(FILE, "triage", "important", 5);
+    const analysis = makeFinding(FILE, "analysis", "important", 5);
+    const result = deduplicateByRange([analysis, triage]);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]!.origin).toBe("triage");
+  });
+
+  it("keeps findings in different files separate", () => {
+    const a = makeFinding("/workspace/a.ts", "triage", "critical", 1);
+    const b = makeFinding("/workspace/b.ts", "triage", "critical", 1);
+    const result = deduplicateByRange([a, b]);
+
+    expect(result).toHaveLength(2);
+  });
+
+  it("adjacent ranges that share an endpoint are merged (startLine <= endLine)", () => {
+    // f1 ends at 5, f2 starts at 5 — they overlap at line 5
+    const f1 = makeFinding(FILE, "analysis", "suggestion", 1, 5);
+    const f2 = makeFinding(FILE, "analysis", "important", 5, 8);
+    const result = deduplicateByRange([f1, f2]);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]!.severity).toBe("important");
   });
 });
 

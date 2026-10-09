@@ -36,14 +36,22 @@ export async function analyzeProject(
   rootPath: string,
   triageFindings: Finding[],
   provider: AIProvider,
-  onError?: ErrorReporter
+  onError?: ErrorReporter,
+  onTotalUsage?: (usage: TokenUsage) => void
 ): Promise<Finding[]>
+
+export function applyDefensiveFilter(
+  analysisFindings: Finding[],
+  triageFindings: Finding[]
+): DefensiveFilterResult   // { findings, downgradedByCategory: Map<string, number> }
+
+export function isDefensiveCategory(category: string): boolean
 ```
 
-Retorna uma lista de `Finding` com `origin: "analysis"`. O campo `category`
-é texto livre em kebab-case (ex: `"missing-validation"`, `"dangerous-logic"`),
-pois o LLM categoriza livremente — diferente do Agente de Triagem que usa
-categorias fixas (`TriageCategory`).
+`analyzeProject` retorna uma lista de `Finding` com `origin: "analysis"`.
+O campo `category` é texto livre em kebab-case (ex: `"missing-validation"`,
+`"dangerous-logic"`), pois o LLM categoriza livremente — diferente do Agente
+de Triagem que usa categorias fixas (`TriageCategory`).
 
 `onError` é um callback opcional para registro de erros. Se a chamada ao
 provider falhar, o agente reporta um evento `api-exception` (com o arquivo em
@@ -52,6 +60,29 @@ exceção — o comportamento de abortar a execução não mudou; o que mudou é
 a falha deixa rastro. Sem `onError`, o agente se comporta exatamente como
 antes. O agente não escreve em disco: quem grava é o orquestrador. Ver
 [`docs/sistema-de-logs.md`](../sistema-de-logs.md).
+
+---
+
+## Filtro defensivo de ruído (`applyDefensiveFilter`)
+
+Achados de análise cujas categorias são puramente **defensivas** (falta de
+validação, ausência de try/catch genérico, null-checks, etc.) são rebaixados
+para `"suggestion"` pelo filtro — a menos que um achado da Triagem no mesmo
+arquivo cubra linhas sobrepostas (o que indica que o contexto já é problemático
+de forma comprovada).
+
+Achados com `severity: "suggestion"` não chegam ao Feedback Educativo, pois
+`FEEDBACK_SEVERITIES` inclui apenas `"critical"` e `"important"`.
+
+O filtro usa duas formas de correspondência:
+- **Lista exata:** `DEFENSIVE_CATEGORIES` (19 entradas, ex: `"missing-validation"`,
+  `"unhandled-error"`, `"unsafe-data-access"`)
+- **Prefixos:** `"missing-"`, `"unhandled-"`, `"unsafe-data-"` cobrem variantes
+  geradas pelo LLM que não constam da lista exata.
+
+O filtro é chamado **no orquestrador** (`pipeline-runner.ts` / `scanWorkspace.ts`),
+depois de `analyzeProject` e **antes** do plano de execução — assim o número de
+chamadas ao Feedback exibido ao usuário é sempre o número real.
 
 ---
 
@@ -143,8 +174,10 @@ npm run test:core
 
 Os testes usam `FakeProvider` — implementação de `AIProvider` que retorna
 dados configuráveis sem chamar nenhuma API. Cobertura em
-`src/analysis/index.test.ts` (**11 testes**), incluindo o reporte de
-`api-exception` com relançamento e o funcionamento sem `onError`.
+`src/analysis/index.test.ts` (**26 testes**), incluindo o reporte de
+`api-exception` com relançamento, o funcionamento sem `onError`, o filtro
+defensivo (`applyDefensiveFilter`) e a correspondência por prefixo
+(`isDefensiveCategory`).
 
 **Teste manual** (chama a API real da Anthropic):
 

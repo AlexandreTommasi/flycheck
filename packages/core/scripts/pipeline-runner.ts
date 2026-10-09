@@ -9,7 +9,12 @@ import * as readline from "readline";
 import * as path from "path";
 import { AnthropicProvider } from "../src/providers/anthropic";
 import { scanWorkspace, findFiles } from "../src/triage/index";
-import { analyzeProject, FEEDBACK_SEVERITIES } from "../src/analysis/index";
+import {
+  analyzeProject,
+  applyDefensiveFilter,
+  deduplicateByRange,
+  FEEDBACK_SEVERITIES,
+} from "../src/analysis/index";
 import { generateFeedback } from "../src/feedback/index";
 import { createRunLogger } from "../src/logging/runLogger";
 import type { Finding, EducationalFeedback } from "../src/types";
@@ -104,39 +109,10 @@ export async function runPipeline(
     return;
   }
 
-  // ── Estimate API calls and ask for confirmation ─────────────────────────────
-  const analysisCallCount = totalFiles;
-  const feedbackCallEstimate = noFeedback
-    ? 0
-    : maxFindings !== null
-      ? Math.min(triageFindings.length, maxFindings)
-      : triageFindings.length;
-
-  console.log(`\nPlano de execução:`);
-  console.log(`  Análise Contextual  : ${analysisCallCount} chamada(s) à API`);
-  if (!noFeedback) {
-    console.log(
-      `  Feedback Educativo  : ~${feedbackCallEstimate} chamada(s) à API (estimativa pós-análise)`
-    );
-  } else {
-    console.log(`  Feedback Educativo  : pulado (--no-feedback)`);
-  }
-
-  const totalCallEstimate = analysisCallCount + feedbackCallEstimate;
-  if (totalCallEstimate > 20 && !yes) {
-    const ok = await askConfirm(
-      `\nEstimativa total: ${totalCallEstimate} chamadas à API. Continuar? (S/n) `
-    );
-    if (!ok) {
-      console.log("Cancelado pelo usuário.");
-      return;
-    }
-  }
-
-  // ── Step 2: Contextual Analysis ────────────────────────────────────────────
+  // ── Step 2: Contextual Analysis (runs before the plan so the estimate is exact) ──
   let analysisTokens: TokenUsage | undefined;
-  console.log("\nStep 2: Running Contextual Analysis Agent...");
-  const analysisFindings = await analyzeProject(
+  console.log(`\nStep 2: Running Contextual Analysis Agent (${totalFiles} file(s))...`);
+  const rawAnalysisFindings = await analyzeProject(
     targetDir,
     triageFindings,
     provider,
@@ -145,7 +121,7 @@ export async function runPipeline(
       analysisTokens = u;
     }
   );
-  console.log(`  → ${analysisFindings.length} analysis finding(s)`);
+  console.log(`  → ${rawAnalysisFindings.length} analysis finding(s) before defensive filter`);
   if (analysisTokens) {
     console.log(
       `     tokens: ${analysisTokens.inputTokens} in / ${analysisTokens.outputTokens} out` +
@@ -153,8 +129,50 @@ export async function runPipeline(
     );
   }
 
-  const allFindings = [...triageFindings, ...analysisFindings];
-  console.log(`\nTotal findings: ${allFindings.length}`);
+  // Apply defensive noise filter before building the execution plan.
+  const { findings: filteredAnalysis, downgradedByCategory } = applyDefensiveFilter(
+    rawAnalysisFindings,
+    triageFindings
+  );
+  if (downgradedByCategory.size > 0) {
+    console.log(`  Achados rebaixados para suggestion pelo filtro defensivo:`);
+    for (const [cat, count] of [...downgradedByCategory.entries()].sort()) {
+      console.log(`    ${count}x  ${cat}`);
+    }
+  }
+
+  const analysisFindings = filteredAnalysis;
+  const rawAllFindings = [...triageFindings, ...analysisFindings];
+  const allFindings = deduplicateByRange(rawAllFindings);
+  const deduped = rawAllFindings.length - allFindings.length;
+  if (deduped > 0) {
+    console.log(`  ${deduped} achado(s) removidos por sobreposição de linhas (dedup).`);
+  }
+  console.log(`  Total após filtro: ${allFindings.length} finding(s)`);
+
+  // ── Build exact execution plan ──────────────────────────────────────────────
+  const feedbackEligible = allFindings.filter((f) => FEEDBACK_SEVERITIES.has(f.severity));
+  const feedbackCallCount = noFeedback
+    ? 0
+    : maxFindings !== null
+      ? Math.min(feedbackEligible.length, maxFindings)
+      : feedbackEligible.length;
+
+  console.log(`\nPlano de execução:`);
+  console.log(`  Análise Contextual  : ${totalFiles} chamada(s) — já concluída`);
+  if (!noFeedback) {
+    console.log(`  Feedback Educativo  : ${feedbackCallCount} chamada(s) à API`);
+  } else {
+    console.log(`  Feedback Educativo  : pulado (--no-feedback)`);
+  }
+
+  if (feedbackCallCount > 20 && !yes) {
+    const ok = await askConfirm(`\n${feedbackCallCount} chamadas ao Feedback. Continuar? (S/n) `);
+    if (!ok) {
+      console.log("Cancelado pelo usuário.");
+      return;
+    }
+  }
 
   if (noFeedback) {
     console.log("\n[--no-feedback] Feedback pulado.");
