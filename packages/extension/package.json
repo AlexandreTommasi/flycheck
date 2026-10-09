@@ -22,6 +22,11 @@
         "command": "flycheck.scanWorkspace",
         "title": "FlyCheck: Analisar Workspace",
         "category": "FlyCheck"
+      },
+      {
+        "command": "flycheck.debug.loadSample",
+        "title": "FlyCheck: Mostrar achados de exemplo [dev]",
+        "category": "FlyCheck"
       }
     ],
     "viewsContainers": {
@@ -41,6 +46,68 @@
         }
       ]
     },
+    "colors": [
+      {
+        "id": "flycheck.critical.background",
+        "description": "Background highlight for critical FlyCheck findings.",
+        "defaults": { "dark": "#ff000030", "light": "#ff000020", "highContrast": "#ff000050" }
+      },
+      {
+        "id": "flycheck.critical.border",
+        "description": "Left border color for critical FlyCheck findings.",
+        "defaults": { "dark": "#ff4d4d", "light": "#cc0000", "highContrast": "#ff0000" }
+      },
+      {
+        "id": "flycheck.critical.overview",
+        "description": "Overview ruler color for critical FlyCheck findings.",
+        "defaults": { "dark": "#ff4d4d", "light": "#cc0000", "highContrast": "#ff0000" }
+      },
+      {
+        "id": "flycheck.critical.badge",
+        "description": "Badge color for files with critical FlyCheck findings.",
+        "defaults": { "dark": "#ff4d4d", "light": "#cc0000", "highContrast": "#ff0000" }
+      },
+      {
+        "id": "flycheck.important.background",
+        "description": "Background highlight for important FlyCheck findings.",
+        "defaults": { "dark": "#ffaa0028", "light": "#ffaa0018", "highContrast": "#ffaa0050" }
+      },
+      {
+        "id": "flycheck.important.border",
+        "description": "Left border color for important FlyCheck findings.",
+        "defaults": { "dark": "#ffaa00", "light": "#cc7700", "highContrast": "#ffaa00" }
+      },
+      {
+        "id": "flycheck.important.overview",
+        "description": "Overview ruler color for important FlyCheck findings.",
+        "defaults": { "dark": "#ffaa00", "light": "#cc7700", "highContrast": "#ffaa00" }
+      },
+      {
+        "id": "flycheck.important.badge",
+        "description": "Badge color for files with important FlyCheck findings.",
+        "defaults": { "dark": "#ffaa00", "light": "#cc7700", "highContrast": "#ffaa00" }
+      },
+      {
+        "id": "flycheck.suggestion.background",
+        "description": "Background highlight for suggestion FlyCheck findings.",
+        "defaults": { "dark": "#4d9aff22", "light": "#4d9aff15", "highContrast": "#4d9aff40" }
+      },
+      {
+        "id": "flycheck.suggestion.border",
+        "description": "Left border color for suggestion FlyCheck findings.",
+        "defaults": { "dark": "#4d9aff", "light": "#0066cc", "highContrast": "#4d9aff" }
+      },
+      {
+        "id": "flycheck.suggestion.overview",
+        "description": "Overview ruler color for suggestion FlyCheck findings.",
+        "defaults": { "dark": "#4d9aff", "light": "#0066cc", "highContrast": "#4d9aff" }
+      },
+      {
+        "id": "flycheck.suggestion.badge",
+        "description": "Badge color for files with suggestion FlyCheck findings.",
+        "defaults": { "dark": "#4d9aff", "light": "#0066cc", "highContrast": "#4d9aff" }
+      }
+    ],
     "configuration": {
       "title": "FlyCheck",
       "properties": {

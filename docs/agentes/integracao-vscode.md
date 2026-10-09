@@ -136,13 +136,56 @@ dentro do VSCode.
 
 ---
 
-## Estado atual da extensão (scaffold)
+## Sprint 3 — Indicadores visuais (branch `feature/indicadores-visuais`)
 
-O restante da interface visual está scaffolded mas ainda sem lógica conectada:
+### Store centralizado
+
+`findingsStore` (`src/store/findingsStore.ts`) é o hub de dados da UI. O
+comando `flycheck.scanWorkspace` chama `findingsStore.setResults(findings,
+feedbacks, rootPath)` assim que o pipeline termina. Todos os componentes
+visuais ouvem `onDidChange` e reagem automaticamente.
+
+### Mosca nos blocos (flyDecorator)
+
+`FlyDecorator` aplica três tipos de decoração (critical / important /
+suggestion) nos blocos com achados de cada editor visível:
+- ícone de mosca no gutter (`media/fly.svg`)
+- fundo colorido na linha inteira (ThemeColor por severidade)
+- borda à esquerda de 2 px
+- indicador na overview ruler (direita)
+- `hoverMessage` com `flySpeech` do feedback, ou `categoria (severidade)` se não houver feedback
+
+Reage ao store, ao editor ativo e aos editores visíveis.
+
+### Badge na árvore de arquivos (flyFileDecoration)
+
+`FlyFileDecorationProvider` registra `vscode.FileDecorationProvider`:
+- badge = contagem de achados (máx. `"9+"`)
+- cor = severidade máxima do arquivo
+- tooltip = "FlyCheck: N achado(s)"
+- `propagate: true` pede ao VSCode que propague o badge para pastas pai
+
+### Limpeza automática ao editar
+
+`onDidChangeTextDocument` detecta mudanças de texto (ignora salvar sem diff)
+e chama `findingsStore.clearFile(uri)`. Mosca e badge somem imediatamente.
+Uma mensagem discreta na status bar avisa uma vez por sessão para reanalisa.
+
+### Comando de debug (sem custo de API)
+
+`flycheck.debug.loadSample` (`FlyCheck: Mostrar achados de exemplo [dev]`)
+carrega achados fictícios no store sem chamar nenhuma API. Útil para
+testar a mosca e os badges no F5 sem depender do pipeline completo.
+
+---
+
+## Estado atual da extensão
 
 | Componente                    | Arquivo                                         | Estado |
 | ----------------------------- | ----------------------------------------------- | ------ |
-| Decorações (a mosca no código)| `src/decorations/flyDecorator.ts`               | 🚧 scaffold |
-| Painel de diagnósticos        | `src/diagnostics/findingsDiagnostics.ts`        | 🚧 scaffold |
-| Sidebar / TreeView            | `src/sidebar/findingsTreeProvider.ts`           | 🚧 scaffold |
-| Webview (explicação didática) | `src/webview/feedbackPanel.ts`                  | 🚧 scaffold |
+| Decorações (mosca no código)  | `src/decorations/flyDecorator.ts`               | ✅ implementado |
+| Badge na árvore de arquivos   | `src/decorations/flyFileDecoration.ts`          | ✅ implementado |
+| Store centralizado            | `src/store/findingsStore.ts`                    | ✅ implementado |
+| Painel de diagnósticos        | `src/diagnostics/findingsDiagnostics.ts`        | 🚧 scaffold (sprint futura) |
+| Sidebar / TreeView            | `src/sidebar/findingsTreeProvider.ts`           | 🚧 scaffold (sprint futura) |
+| Webview (explicação didática) | `src/webview/feedbackPanel.ts`                  | 🚧 scaffold (sprint futura) |

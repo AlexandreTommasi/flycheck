@@ -11,6 +11,7 @@ import {
   Finding,
   EducationalFeedback,
 } from "@flycheck/core";
+import { findingsStore } from "../store/findingsStore";
 
 export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext): vscode.Disposable {
   const outputChannel = vscode.window.createOutputChannel("FlyCheck");
@@ -81,6 +82,9 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
         feedbacksExcluded: findingsForFeedback.length - feedbacks.length,
         findings: allFindings,
       });
+
+      // Publish results to the store so decorations and badges update automatically.
+      findingsStore.setResults(allFindings, feedbacks, rootPath);
 
       // Build a lookup from findingId → feedback for the print loop below.
       const feedbackById = new Map<string, EducationalFeedback>(
