@@ -224,20 +224,25 @@ Nomenclatura: `<categoria>.<tipo>.js`
 
 ## `packages/extension` — Extensão VSCode
 
-Scaffold inicial. Registra os pontos de extensão do VSCode, mas ainda sem
-lógica conectada ao `@flycheck/core`.
+Integra o pipeline do `@flycheck/core` ao editor VSCode: store centralizado de
+achados, decorações visuais (mosca no bloco), badges na árvore de arquivos e
+limpeza automática ao editar.
 
 | Arquivo / Pasta                           | O que faz |
 | ----------------------------------------- | --------- |
-| `src/extension.ts`                        | **Entry point da extensão.** Função `activate` chamada pelo VSCode ao ativar a extensão. Instancia `FindingsTreeProvider`, `FindingsDiagnostics` e `FlyDecorator` e registra o comando `flycheck.scanWorkspace`. |
-| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Conecta o pipeline completo do `@flycheck/core`: `scanWorkspace` (Triagem) → `analyzeProject` (Análise Contextual) → `generateFeedback` (Feedback Educativo). Imprime achados com feedback completo no `OutputChannel` "FlyCheck". Arquivos ilegíveis são excluídos do feedback com aviso. Cria o `RunLogger` da execução (o `runId` é impresso no Output para cruzar com os logs depois) e registra um `api-exception` se a análise abortar. Implementado, mas ainda não validado em execução real no VSCode. |
-| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — gerencia as decorações visuais no editor. Responsável por renderizar a mosca e o destaque de linha nos trechos com achados. Usa `vscode.TextEditorDecorationType` com destaque na linha inteira e indicador na régua lateral direita. |
-| `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Gera os sublinhados ondulados nos arquivos, os badges com contagem de erros no Explorer e as entradas no painel de problemas. |
-| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` da sidebar. Implementa `vscode.TreeDataProvider`. Hoje retorna lista vazia; quando conectado ao core, exibirá achados agrupados por arquivo. |
-| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — painel WebView para exibir a explicação didática do Agente de Feedback Educativo. Singleton: só uma instância aberta por vez. Quando conectado, exibirá a fala da mosca com o problema, por que importa e a pergunta socrática. |
-| `assets/icon.svg`                         | Ícone da extensão (a mosca). |
-| `.vscode/launch.json`                     | Configuração para rodar a extensão em modo de desenvolvimento (F5 no VSCode). |
-| `package.json`                            | Manifesto da extensão VSCode. Define ponto de ativação, contribuições (comandos, view), dependências. |
+| `src/extension.ts`                        | **Entry point da extensão.** Função `activate` instancia todos os componentes, registra comandos e subscreve eventos do workspace. |
+| `src/store/findingsStore.ts`              | **Store centralizado de achados.** `FindingsStore` (singleton `findingsStore`) mantém `Map<uri, { findings, feedbacks }>`. API: `setResults`, `getForFile`, `getAllFiles`, `clearFile`, `clearAll`, `onDidChange`. Resolve caminhos relativos para URI absoluta via `resolveToUri` (normaliza separadores Windows). |
+| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Executa o pipeline completo (Triagem → Análise → Feedback) e chama `findingsStore.setResults` com o resultado. Imprime saída no `OutputChannel` "FlyCheck". |
+| `src/commands/debugLoadSample.ts`         | Registra o comando `flycheck.debug.loadSample` (`[dev]`). Carrega achados fictícios no store sem chamar a API, para testar mosca e badges durante o desenvolvimento. |
+| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — aplica ícone de mosca no gutter, fundo leve e borda à esquerda nos blocos com achados. Três tipos de decoração por severidade (ThemeColor). Reage a mudanças no store e nos editores visíveis. Exporta `toEditorRange` (converte 1-based → 0-based com clamp). |
+| `src/decorations/flyFileDecoration.ts`    | `FlyFileDecorationProvider` — implementa `vscode.FileDecorationProvider`. Exibe badge com contagem (máx. "9+") e cor pela severidade máxima do arquivo na árvore do Explorer. Propaga para pastas pai via `propagate: true`. |
+| `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — scaffold para o painel "Problems". Será conectado ao store em sprint futura. |
+| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — scaffold para a sidebar. Retorna lista vazia; será conectado ao store em sprint futura. |
+| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — scaffold para o painel WebView de feedback educativo. |
+| `media/fly.svg`                           | Ícone SVG da mosca usado no gutter das decorações. Desenho próprio (16×16). |
+| `assets/icon.svg`                         | Ícone da extensão na activity bar. |
+| `.vscode/launch.json`                     | Configuração de desenvolvimento F5 (Extension Development Host). |
+| `package.json`                            | Manifesto VSCode. Comandos, view, configurações BYOK. |
 
 ---
 
@@ -284,17 +289,25 @@ em paralelo a tudo isso, a camada de log:
         ├── onError (= reportError)  ──► logs/errors.jsonl  (1 linha por anomalia)
         └── finish(stats)            ──► logs/runs.jsonl    (1 linha por execução)
 
-allFindings → extension:
-  ├── FindingsDiagnostics.set(findings)   → painel Problems + sublinhados
-  ├── FlyDecorator.decorate(findings)     → mosca na linha do código
-  ├── FindingsTreeProvider.refresh()      → sidebar com lista
-  └── FeedbackPanel.show(finding)         → explicação didática (webview)
+allFindings + feedbacks → findingsStore.setResults(findings, feedbacks, rootPath)
+                   │
+                   ▼ onDidChange (evento)
+  ├── FlyDecorator          → ícone de mosca + fundo colorido nos blocos do editor
+  ├── FlyFileDecorationProvider → badge de contagem na árvore de arquivos do Explorer
+  └── (futuramente)
+       ├── FindingsDiagnostics → painel Problems + sublinhados ondulados
+       ├── FindingsTreeProvider → sidebar com lista hierárquica
+       └── FeedbackPanel       → explicação didática (webview)
+
+Edição de arquivo → onDidChangeTextDocument → findingsStore.clearFile(uri)
+                                              → mosca e badge somem imediatamente
 ```
 
-> **Nota:** o pipeline completo (Triagem → Análise Contextual → Feedback Educativo)
-> está implementado em `scanWorkspace.ts` e validado via `npm run check` contra
-> projetos reais. Ainda não foi validado rodando de fato dentro do VSCode via F5
-> — fazer isso antes de considerar a integração completa.
+> **Nota:** o pipeline completo está implementado. Os indicadores visuais
+> (mosca, badge) foram implementados na Sprint 3 (`feature/indicadores-visuais`).
+> A extensão ainda não foi validada rodando de fato no VSCode via F5 com
+> ANTHROPIC_API_KEY — usar `flycheck.debug.loadSample` para testar a UI sem
+> custo de API.
 
 ---
 

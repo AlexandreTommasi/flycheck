@@ -13,6 +13,30 @@ export class EventEmitter<T = unknown> {
       listener(data);
     }
   }
+
+  dispose(): void {
+    this.listeners = [];
+  }
+}
+
+export class Position {
+  constructor(
+    readonly line: number,
+    readonly character: number
+  ) {}
+}
+
+export class Range {
+  readonly start: Position;
+  readonly end: Position;
+  constructor(startLine: number, startChar: number, endLine: number, endChar: number) {
+    this.start = new Position(startLine, startChar);
+    this.end = new Position(endLine, endChar);
+  }
+}
+
+export class ThemeColor {
+  constructor(public id: string) {}
 }
 
 export class TreeItem {
@@ -44,8 +68,19 @@ export enum ViewColumn {
 }
 
 export const Uri = {
-  file: (filePath: string) => ({ fsPath: filePath, path: filePath, scheme: "file" }),
-  parse: (uriString: string) => ({ fsPath: uriString, path: uriString, scheme: "file" }),
+  file: (filePath: string) => {
+    const normalized = filePath.replace(/\\/g, "/");
+    const uriStr = normalized.startsWith("/") ? `file://${normalized}` : `file:///${normalized}`;
+    return { fsPath: filePath, path: normalized, scheme: "file", toString: () => uriStr };
+  },
+  parse: (uriString: string) => {
+    const p = uriString.replace(/^file:\/\//, "");
+    return { fsPath: p, path: p, scheme: "file", toString: () => uriString };
+  },
+  joinPath: (base: { path: string }, ...segments: string[]) => {
+    const joined = [base.path, ...segments].join("/").replace(/\/+/g, "/");
+    return Uri.file(joined);
+  },
 };
 
 export const mockOutputChannel = {
@@ -79,9 +114,11 @@ export const window = {
   createOutputChannel: vi.fn(() => mockOutputChannel),
   showInformationMessage: vi.fn(),
   showErrorMessage: vi.fn(),
+  setStatusBarMessage: vi.fn((_msg: string, _timeout?: number) => ({ dispose: vi.fn() })),
   registerTreeDataProvider: vi.fn((_viewId: string, _provider: unknown) => ({
     dispose: vi.fn(),
   })),
+  registerFileDecorationProvider: vi.fn((_provider: unknown) => ({ dispose: vi.fn() })),
   createTextEditorDecorationType: vi.fn(() => mockDecorationType),
   createWebviewPanel: vi.fn(() => ({
     reveal: vi.fn(),
@@ -90,10 +127,16 @@ export const window = {
     webview: { html: "", onDidReceiveMessage: vi.fn() },
   })),
   activeTextEditor: undefined as unknown,
+  visibleTextEditors: [] as unknown[],
+  onDidChangeActiveTextEditor: vi.fn((_cb: (e: unknown) => unknown) => ({ dispose: vi.fn() })),
+  onDidChangeVisibleTextEditors: vi.fn((_cb: (e: unknown) => unknown) => ({
+    dispose: vi.fn(),
+  })),
 };
 
 export const workspace = {
   workspaceFolders: undefined as { uri: { fsPath: string } }[] | undefined,
+  onDidChangeTextDocument: vi.fn((_cb: (e: unknown) => unknown) => ({ dispose: vi.fn() })),
 };
 
 export const commands = {
