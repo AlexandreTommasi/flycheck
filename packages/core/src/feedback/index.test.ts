@@ -285,10 +285,33 @@ describe("findInvalidFields", () => {
     expect(invalid).toEqual(["flySpeech"]);
   });
 
-  it("accepts common HTML like </div> in suggestedFix", () => {
+  it("accepts common HTML tags like </div> in suggestedFix", () => {
     expect(
       findInvalidFields(makeRawFeedback({ suggestedFix: "Troque por <div> em vez de </script>" }))
     ).toEqual([]);
+  });
+
+  it("rejects HTML entities (&lt; etc.) in any field", () => {
+    expect(findInvalidFields(makeRawFeedback({ suggestedFix: "Use &lt;div&gt; aqui" }))).toEqual([
+      "suggestedFix",
+    ]);
+
+    expect(
+      findInvalidFields(makeRawFeedback({ flySpeech: "código &amp; mais código ok" }))
+    ).toEqual(["flySpeech"]);
+  });
+
+  it("rejects Cyrillic characters in flySpeech", () => {
+    expect(findInvalidFields(makeRawFeedback({ flySpeech: "rouба de dados é grave" }))).toEqual([
+      "flySpeech",
+    ]);
+  });
+
+  it("accepts Cyrillic in suggestedFix (code may comment in any language)", () => {
+    // Validation of non-latin is intentionally applied only to flySpeech
+    expect(findInvalidFields(makeRawFeedback({ suggestedFix: "// тест\nconst x = 1;" }))).toEqual(
+      []
+    );
   });
 
   it("treats a non-object response as entirely invalid", () => {

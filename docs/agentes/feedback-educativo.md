@@ -128,8 +128,8 @@ type SupportedLanguage = "pt-BR";
 | `"pt-BR"` | ✅ implementado em `AnthropicProvider` |
 
 O prompt enviado ao modelo é inteiramente em português brasileiro. Os nomes dos campos
-do schema (`whatIsWrong`, `whyItMatters`, etc.) ficam em inglês por convenção de código;
-o conteúdo gerado pelo modelo é em português.
+do schema (`flySpeech`, `socraticQuestion`, `suggestedFix`) ficam em inglês por convenção
+de código; o conteúdo gerado pelo modelo é em português.
 
 ---
 
@@ -163,17 +163,14 @@ texto livre.
 **Modelo atual:** `claude-haiku-4-5-20251001` (barato para desenvolvimento).
 Trocar por modelo mais capaz antes da entrega final — ver TODO em `anthropic.ts`.
 
-**`max_tokens`:** 1500. O Feedback gera 5 campos de ~100–200 palavras (~150–300
-tokens/campo), totalizando ~750–1500 tokens de output. 1500 garante margem sem
-desperdiçar janela de contexto (valor anterior era 4096).
+**`max_tokens`:** 500. O Feedback gera 3 campos curtos (`flySpeech` ≤ 400 chars,
+`socraticQuestion` ~1 frase, `suggestedFix` ≤ 3 linhas de código), totalizando
+~150–350 tokens de output. 500 garante margem sem desperdiçar janela de contexto.
 
-**Prompt caching:** o sistema de prompt do Feedback (`FEEDBACK_SYSTEM_PROMPT`,
-exportado de `src/feedback/prompt.ts`) é marcado com
-`cache_control: { type: "ephemeral" }` na chamada ao `AnthropicProvider`. Com
-~1150 tokens, está acima do mínimo de 1024 exigido pelo haiku-4-5 para caching.
-O prefixo estático da Análise Contextual (~870 tokens) está abaixo desse mínimo
-e não é cacheado. Em execuções com muitos achados, o cache reduz
-substancialmente o custo das chamadas repetidas ao mesmo prompt de sistema.
+**Prompt caching:** o `FEEDBACK_SYSTEM_PROMPT` (~850 tokens) está abaixo do mínimo
+de 1024 tokens exigido pelo haiku-4-5 para caching, portanto o caching não está
+ativo no momento. O bloco estático é mantido separado do conteúdo dinâmico
+para facilitar a ativação do cache se o prompt crescer com exemplos adicionais.
 
 ---
 
@@ -183,11 +180,9 @@ substancialmente o custo das chamadas repetidas ao mesmo prompt de sistema.
 // packages/core/src/types.ts
 interface EducationalFeedback {
   findingId: string;            // id do Finding original (referência cruzada)
-  whatIsWrong: string;
-  whyItMatters: string;
-  realWorldConsequence: string;
-  socraticQuestion: string;
-  suggestedFix: string;
+  flySpeech: string;            // a mosca fala em 1ª pessoa; máx 400 chars
+  socraticQuestion: string;     // 1 pergunta que estimula reflexão
+  suggestedFix: string;         // ≤ 3 linhas de código + 1 frase de contexto
 }
 ```
 
@@ -211,8 +206,8 @@ dados configuráveis sem chamar nenhuma API. Cobertura em `src/feedback/index.te
 - Código correto do arquivo enviado para cada achado (sem cruzamento entre arquivos)
 - Arquivo ausente no mapa de código → usa string vazia (não lança exceção)
 - Provider lança exceção em um achado → achado excluído, demais feedbacks retornados normalmente (`Promise.allSettled`)
-- Feedback com campo vazio ou markup XML suspeito → achado excluído, demais retornados normalmente
-- `findInvalidFields` isolado: resposta válida, campo vazio, markup suspeito em vários campos, resposta que nem é objeto
+- Feedback com campo vazio, markup XML suspeito, entidade HTML ou cirílico em `flySpeech` → achado excluído, demais retornados normalmente
+- `findInvalidFields` isolado: resposta válida, campo vazio, markup suspeito, entidade HTML (`&lt;`), cirílico em `flySpeech`, resposta que nem é objeto
 - Reporte de erro: `truncation` preserva o conteúdo parcial; `validation` lista os `invalidFields`; resposta malformada vira `validation`; qualquer outra exceção vira `api-exception` com stack de 3 linhas
 - Um evento por achado falho, nenhum para os bem-sucedidos
 - Sem `onError`, o comportamento é idêntico ao anterior

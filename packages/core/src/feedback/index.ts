@@ -19,6 +19,14 @@ function addUsage(acc: TokenUsage, delta: TokenUsage): TokenUsage {
 const SUSPICIOUS_MARKUP_RE =
   /(<parameter\b|<\/parameter\b|<antml[_:]|<\/?invoke\b|<function_calls\b)/i;
 
+// HTML entities the model should never produce (prompt already forbids them).
+const HTML_ENTITY_RE = /&(?:lt|gt|amp|quot|apos|#\d+|#x[\da-f]+);/i;
+
+// Non-Latin alphabet characters (Cyrillic, Greek, Arabic, etc.) in spoken text.
+// Allowed: latin letters, digits, standard pt-BR punctuation, spaces, newlines,
+// common code punctuation used in suggestedFix, and code-block backticks.
+const NON_LATIN_SPEECH_RE = /[Ѐ-ӿͰ-Ͽ؀-ۿ]/u;
+
 const FLY_SPEECH_MAX_CHARS = 400;
 
 const REQUIRED_FIELDS: Array<keyof RawFeedback> = ["flySpeech", "socraticQuestion", "suggestedFix"];
@@ -44,8 +52,14 @@ export function findInvalidFields(raw: unknown): string[] {
       invalid.push(field);
       continue;
     }
-    if (field === "flySpeech" && value.length > FLY_SPEECH_MAX_CHARS) {
+    if (HTML_ENTITY_RE.test(value)) {
       invalid.push(field);
+      continue;
+    }
+    if (field === "flySpeech") {
+      if (value.length > FLY_SPEECH_MAX_CHARS || NON_LATIN_SPEECH_RE.test(value)) {
+        invalid.push(field);
+      }
     }
   }
 
