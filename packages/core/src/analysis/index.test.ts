@@ -11,6 +11,7 @@ import {
   applyDefensiveFilter,
   deduplicateByRange,
   isDefensiveCategory,
+  TRIAGE_CRITICAL_CATEGORIES,
   MAX_FINDINGS_PER_FILE,
   FEEDBACK_SEVERITIES,
 } from "./index";
@@ -448,6 +449,50 @@ describe("applyDefensiveFilter", () => {
     const { findings } = applyDefensiveFilter([f], []);
 
     expect(findings[0]!.severity).toBe("suggestion");
+  });
+
+  it("matches new prefixes: unconfigured-*, resource-leak*, incomplete-*, data-corruption-*", () => {
+    const cases = [
+      "unconfigured-timeout",
+      "resource-leak",
+      "resource-leak-in-loop",
+      "incomplete-validation",
+      "data-corruption-on-error",
+    ];
+    for (const category of cases) {
+      expect(isDefensiveCategory(category), `expected ${category} to be defensive`).toBe(true);
+    }
+  });
+
+  it("caps critical finding outside TRIAGE_CRITICAL_CATEGORIES to important", () => {
+    const f = makeAnalysisFinding(FILE, "business-logic-flaw", "critical", 10);
+    const { findings, cappedCriticalByCategory } = applyDefensiveFilter([f], []);
+
+    expect(findings[0]!.severity).toBe("important");
+    expect(cappedCriticalByCategory.get("business-logic-flaw")).toBe(1);
+  });
+
+  it("does not cap critical in a triage category (dangerous-eval stays critical)", () => {
+    const f = makeAnalysisFinding(FILE, "dangerous-eval", "critical", 5);
+    const { findings, cappedCriticalByCategory } = applyDefensiveFilter([f], []);
+
+    expect(findings[0]!.severity).toBe("critical");
+    expect(cappedCriticalByCategory.size).toBe(0);
+  });
+
+  it("TRIAGE_CRITICAL_CATEGORIES covers the 5 triage patterns", () => {
+    for (const cat of [
+      "dangerous-eval",
+      "sql-injection",
+      "exposed-secret",
+      "tls-disabled",
+      "unsafe-innerHTML",
+    ]) {
+      expect(
+        TRIAGE_CRITICAL_CATEGORIES.has(cat),
+        `${cat} should be in TRIAGE_CRITICAL_CATEGORIES`
+      ).toBe(true);
+    }
   });
 });
 

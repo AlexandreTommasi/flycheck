@@ -3,7 +3,7 @@ import type { Finding } from "../types";
 import type { ReportedError } from "../logging/types";
 import { MalformedResponseError, TruncatedResponseError } from "../providers/errors";
 import type { AIProvider, RawFeedback, RawFinding } from "../providers/types";
-import { findInvalidFields, generateFeedback } from "./index";
+import { findInvalidFields, generateFeedback, isSafeFix } from "./index";
 
 function makeFinding(overrides: Partial<Finding> = {}): Finding {
   return {
@@ -320,6 +320,40 @@ describe("findInvalidFields", () => {
   });
 });
 
+describe("isSafeFix", () => {
+  it("rejects eval( in dangerous-eval fix", () => {
+    expect(isSafeFix("const r = eval(input)", "dangerous-eval")).toBe(false);
+  });
+
+  it("rejects new Function( in dangerous-eval fix", () => {
+    expect(isSafeFix("const fn = new Function('x', input)", "dangerous-eval")).toBe(false);
+  });
+
+  it("accepts mathjs evaluate in dangerous-eval fix", () => {
+    expect(isSafeFix("import { evaluate } from 'mathjs'; evaluate(expr)", "dangerous-eval")).toBe(
+      true
+    );
+  });
+
+  it("rejects .innerHTML = in unsafe-innerHTML fix", () => {
+    expect(isSafeFix("el.innerHTML = userInput", "unsafe-innerHTML")).toBe(false);
+  });
+
+  it("accepts textContent in unsafe-innerHTML fix", () => {
+    expect(
+      isSafeFix(
+        'const div = document.createElement("div"); div.textContent = msg;',
+        "unsafe-innerHTML"
+      )
+    ).toBe(true);
+  });
+
+  it("returns true for categories without a specific rule", () => {
+    expect(isSafeFix("anything goes", "sql-injection")).toBe(true);
+    expect(isSafeFix("anything goes", "missing-validation")).toBe(true);
+  });
+});
+
 describe("generateFeedback — error reporting", () => {
   beforeEach(() => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -469,5 +503,95 @@ describe("generateFeedback — error reporting", () => {
     };
 
     await expect(generateFeedback([finding], code, provider)).resolves.toEqual([]);
+  });
+});
+
+describe("generateFeedback — unsafe fix retry", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  const code = new Map([["/project/app.ts", "const x = 1;"]]);
+
+  it("retries when first fix uses eval and uses retry result if safe", async () => {
+    const finding = makeFinding({ id: "retry01", category: "dangerous-eval" });
+    let calls = 0;
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        calls++;
+        const fix =
+          calls === 1
+            ? "const r = eval(userInput)" // unsafe
+            : "import { evaluate } from 'mathjs'; evaluate(userInput)"; // safe
+        return makeRawFeedback({ suggestedFix: fix });
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(calls).toBe(2);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.suggestedFix).toContain("mathjs");
+  });
+
+  it("falls back to text description when both attempts produce unsafe fix", async () => {
+    const finding = makeFinding({ id: "retry02", category: "dangerous-eval" });
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        return makeRawFeedback({ suggestedFix: "const r = eval(userInput)" });
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.suggestedFix).not.toMatch(/\beval\s*\(/);
+    expect(results[0]!.suggestedFix).toContain("mathjs");
+  });
+
+  it("falls back when retry throws, still returns the finding with other fields intact", async () => {
+    const finding = makeFinding({ id: "retry03", category: "unsafe-innerHTML" });
+    let calls = 0;
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        calls++;
+        if (calls === 1) return makeRawFeedback({ suggestedFix: "el.innerHTML = userInput" });
+        throw new Error("rate limit");
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.suggestedFix).toContain("textContent");
+    expect(results[0]!.flySpeech).toContain("Pousei aqui porque");
+  });
+
+  it("does not retry for categories without an unsafe pattern (sql-injection)", async () => {
+    const finding = makeFinding({ id: "nortry01", category: "sql-injection" });
+    let calls = 0;
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        calls++;
+        return makeRawFeedback({ suggestedFix: "Use parameterized queries" });
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(calls).toBe(1);
+    expect(results).toHaveLength(1);
   });
 });

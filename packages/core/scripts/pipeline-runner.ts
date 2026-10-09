@@ -130,13 +130,20 @@ export async function runPipeline(
   }
 
   // Apply defensive noise filter before building the execution plan.
-  const { findings: filteredAnalysis, downgradedByCategory } = applyDefensiveFilter(
-    rawAnalysisFindings,
-    triageFindings
-  );
+  const {
+    findings: filteredAnalysis,
+    downgradedByCategory,
+    cappedCriticalByCategory,
+  } = applyDefensiveFilter(rawAnalysisFindings, triageFindings);
   if (downgradedByCategory.size > 0) {
     console.log(`  Achados rebaixados para suggestion pelo filtro defensivo:`);
     for (const [cat, count] of [...downgradedByCategory.entries()].sort()) {
+      console.log(`    ${count}x  ${cat}`);
+    }
+  }
+  if (cappedCriticalByCategory.size > 0) {
+    console.log(`  Achados critical rebaixados para important (categoria fora da Triagem):`);
+    for (const [cat, count] of [...cappedCriticalByCategory.entries()].sort()) {
       console.log(`    ${count}x  ${cat}`);
     }
   }

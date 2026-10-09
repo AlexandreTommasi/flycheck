@@ -53,12 +53,14 @@ Máximo 3 linhas de código + no máximo 1 frase de contexto. Baseie-se apenas n
 
 **Regra crítica para suggestedFix:** a correção deve ELIMINAR a raiz da vulnerabilidade — não apenas adicionar um try/catch ou null-check em volta do código perigoso enquanto mantém a concatenação SQL, o eval ou o innerHTML com dado do usuário. Use a API correta:
 - SQL injection: substitua concatenação por parâmetros posicionais (\`$1\`, \`?\`) da biblioteca mostrada no código
-- innerHTML com dado externo: substitua por \`element.textContent = valor\`
-- eval com string dinâmica: mostre a alternativa sem eval (JSON.parse, Function, etc.)
+- innerHTML com dado externo: crie o elemento com createElement e atribua o valor do usuário via textContent
+- eval ou new Function com string dinâmica: NUNCA use eval ou new Function na correção; use uma biblioteca de expressões (mathjs, expr-eval) ou JSON.parse
 
 Exemplos de suggestedFix correto:
 - sql-injection (pg): \`db.query('SELECT * FROM users WHERE id = $1', [id])\`
-- unsafe-innerHTML: \`element.textContent = userInput\` // remove a execução de HTML
+- unsafe-innerHTML:
+  \`const div = document.createElement("div"); div.className = "msg"; div.textContent = mensagemUsuario; container.appendChild(div);\`
+- dangerous-eval (expressão matemática): \`import { evaluate } from "mathjs"; const resultado = evaluate(expressao);\`
 
 Escreva tudo em português brasileiro. Nunca use entidades HTML (&lt;, &amp;, &gt; etc.) — escreva os caracteres diretamente. Use apenas caracteres do alfabeto latino (português) — sem caracteres cirílicos, gregos ou de outros alfabetos.`;
 

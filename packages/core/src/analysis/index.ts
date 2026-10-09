@@ -45,7 +45,15 @@ export const DEFENSIVE_CATEGORIES = new Set([
 ]);
 
 // Prefix patterns cover LLM variants not in the exact list above.
-const DEFENSIVE_PREFIXES = ["missing-", "unhandled-", "unsafe-data-"];
+const DEFENSIVE_PREFIXES = [
+  "missing-",
+  "unhandled-",
+  "unsafe-data-",
+  "unconfigured-",
+  "resource-leak",
+  "incomplete-",
+  "data-corruption-",
+];
 
 export function isDefensiveCategory(category: string): boolean {
   return (
@@ -58,46 +66,72 @@ function rangesOverlap(a: Finding, b: Finding): boolean {
   return a.startLine <= b.endLine && b.startLine <= a.endLine;
 }
 
+// The 5 categories the Triage agent detects deterministically.
+// Analysis findings marked "critical" in any OTHER category are capped at "important"
+// because the LLM tends to over-escalate severity for categories it invented.
+export const TRIAGE_CRITICAL_CATEGORIES = new Set([
+  "dangerous-eval",
+  "sql-injection",
+  "exposed-secret",
+  "tls-disabled",
+  "unsafe-innerHTML",
+]);
+
 export interface DefensiveFilterResult {
   findings: Finding[];
   /** Counts how many analysis findings were downgraded to suggestion, keyed by category. */
   downgradedByCategory: Map<string, number>;
+  /** Counts how many analysis critical findings were capped to important, keyed by category. */
+  cappedCriticalByCategory: Map<string, number>;
 }
 
 /**
- * Downgrades analysis findings whose category is defensive (and has no Triage overlap)
- * to "suggestion", so they don't proceed to the Feedback agent.
- * Triage findings are never modified.
+ * Applies two normalisation passes to analysis findings:
+ *
+ * 1. Defensive-category findings without a triage overlap are downgraded to "suggestion".
+ * 2. "critical" findings whose category is NOT in TRIAGE_CRITICAL_CATEGORIES are capped
+ *    at "important" (the LLM cannot reliably establish exploitability for novel categories).
+ *
+ * Triage findings are never modified — pass them in only for the overlap check.
  */
 export function applyDefensiveFilter(
   analysisFindings: Finding[],
   triageFindings: Finding[]
 ): DefensiveFilterResult {
   const downgradedByCategory = new Map<string, number>();
+  const cappedCriticalByCategory = new Map<string, number>();
   const findings: Finding[] = [];
 
   for (const finding of analysisFindings) {
-    if (!isDefensiveCategory(finding.category)) {
-      findings.push(finding);
+    // Pass 1: defensive category without triage overlap → suggestion
+    if (isDefensiveCategory(finding.category)) {
+      const hasTriageOverlap = triageFindings.some(
+        (t) => t.file === finding.file && rangesOverlap(t, finding)
+      );
+      if (!hasTriageOverlap) {
+        findings.push({ ...finding, severity: "suggestion" });
+        downgradedByCategory.set(
+          finding.category,
+          (downgradedByCategory.get(finding.category) ?? 0) + 1
+        );
+        continue;
+      }
+    }
+
+    // Pass 2: critical outside triage categories → important
+    if (finding.severity === "critical" && !TRIAGE_CRITICAL_CATEGORIES.has(finding.category)) {
+      findings.push({ ...finding, severity: "important" });
+      cappedCriticalByCategory.set(
+        finding.category,
+        (cappedCriticalByCategory.get(finding.category) ?? 0) + 1
+      );
       continue;
     }
 
-    const hasTriageOverlap = triageFindings.some(
-      (t) => t.file === finding.file && rangesOverlap(t, finding)
-    );
-
-    if (hasTriageOverlap) {
-      findings.push(finding);
-    } else {
-      findings.push({ ...finding, severity: "suggestion" });
-      downgradedByCategory.set(
-        finding.category,
-        (downgradedByCategory.get(finding.category) ?? 0) + 1
-      );
-    }
+    findings.push(finding);
   }
 
-  return { findings, downgradedByCategory };
+  return { findings, downgradedByCategory, cappedCriticalByCategory };
 }
 
 /**

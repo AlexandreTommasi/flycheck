@@ -66,6 +66,32 @@ export function findInvalidFields(raw: unknown): string[] {
   return invalid;
 }
 
+// Patterns that indicate the fix itself still uses the dangerous construct.
+// Used for a deterministic retry: if the model's fix triggers one of these
+// the call is retried once; on second failure, getFallbackFix replaces it.
+const UNSAFE_FIX_PATTERNS: Array<{ category: string; re: RegExp }> = [
+  { category: "dangerous-eval", re: /\beval\s*\(|\bnew\s+Function\s*\(/ },
+  { category: "unsafe-innerHTML", re: /\.innerHTML\s*=/ },
+];
+
+/** Returns false when the suggested fix still uses the dangerous pattern for this category. */
+export function isSafeFix(suggestedFix: string, category: string): boolean {
+  const pattern = UNSAFE_FIX_PATTERNS.find((p) => p.category === category);
+  if (!pattern) return true;
+  return !pattern.re.test(suggestedFix);
+}
+
+/** Text-only fallback used when two attempts both produce an unsafe fix. */
+function getFallbackFix(category: string): string {
+  if (category === "dangerous-eval") {
+    return "Use uma biblioteca como mathjs ou expr-eval para avaliar expressões sem expor o motor JavaScript.";
+  }
+  if (category === "unsafe-innerHTML") {
+    return "Crie o elemento com createElement e atribua o valor do usuário via textContent, nunca via innerHTML.";
+  }
+  return "";
+}
+
 type FeedbackOutcome =
   | { status: "ok"; feedback: EducationalFeedback }
   | { status: "invalid"; invalidFields: string[]; rawResponse: string };
@@ -98,13 +124,51 @@ export async function generateFeedback(
   const settled = await Promise.allSettled(
     findings.map(async (finding): Promise<FeedbackOutcome> => {
       const fileCode = code.get(finding.file) ?? "";
-      const raw = await provider.generateFeedback(finding, fileCode, language, (u) => {
-        accUsage = addUsage(accUsage, u);
-      });
 
+      const callOnce = (): Promise<RawFeedback> =>
+        provider.generateFeedback(finding, fileCode, language, (u) => {
+          accUsage = addUsage(accUsage, u);
+        });
+
+      const raw = await callOnce();
       const invalidFields = findInvalidFields(raw);
+
       if (invalidFields.length > 0) {
         return { status: "invalid", invalidFields, rawResponse: JSON.stringify(raw) };
+      }
+
+      // If the fix still uses the dangerous pattern, retry once.
+      if (!isSafeFix(raw.suggestedFix, finding.category)) {
+        let safeFix: string;
+        try {
+          const retry = await callOnce();
+          const retryInvalid = findInvalidFields(retry);
+          if (retryInvalid.length === 0 && isSafeFix(retry.suggestedFix, finding.category)) {
+            return {
+              status: "ok",
+              feedback: {
+                findingId: finding.id,
+                flySpeech: retry.flySpeech,
+                socraticQuestion: retry.socraticQuestion,
+                suggestedFix: retry.suggestedFix,
+              },
+            };
+          }
+          // Retry also produced an unsafe or invalid fix — use text-only fallback.
+          safeFix = getFallbackFix(finding.category) || raw.suggestedFix;
+        } catch {
+          // Retry threw — fall back to text description.
+          safeFix = getFallbackFix(finding.category) || raw.suggestedFix;
+        }
+        return {
+          status: "ok",
+          feedback: {
+            findingId: finding.id,
+            flySpeech: raw.flySpeech,
+            socraticQuestion: raw.socraticQuestion,
+            suggestedFix: safeFix,
+          },
+        };
       }
 
       return {
