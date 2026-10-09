@@ -1,20 +1,35 @@
 import type { EducationalFeedback, Finding, SupportedLanguage } from "../types";
 import type { ErrorReporter } from "../logging/types";
 import { MalformedResponseError, TruncatedResponseError } from "../providers/errors";
-import type { AIProvider, RawFeedback } from "../providers/types";
+import type { AIProvider, RawFeedback, TokenUsage } from "../providers/types";
 
-// Matches XML close-tags without a space after "</" (e.g. "</socraticQuestion>", "</anraticQuestion>")
-// and the Anthropic internal XML parameter format (e.g. "<parameter name=...>").
-// Either pattern in a field value indicates a malformed or truncated tool call response.
-const SUSPICIOUS_MARKUP_RE = /(<\/\S|<parameter\s)/;
+function addUsage(acc: TokenUsage, delta: TokenUsage): TokenUsage {
+  return {
+    inputTokens: acc.inputTokens + delta.inputTokens,
+    outputTokens: acc.outputTokens + delta.outputTokens,
+    cacheCreationTokens:
+      (acc.cacheCreationTokens ?? 0) + (delta.cacheCreationTokens ?? 0) || undefined,
+    cacheReadTokens: (acc.cacheReadTokens ?? 0) + (delta.cacheReadTokens ?? 0) || undefined,
+    estimatedCostUsd: acc.estimatedCostUsd + delta.estimatedCostUsd,
+  };
+}
 
-const REQUIRED_FIELDS: Array<keyof RawFeedback> = [
-  "whatIsWrong",
-  "whyItMatters",
-  "realWorldConsequence",
-  "socraticQuestion",
-  "suggestedFix",
-];
+// Matches Anthropic internal XML/tool-call leakage patterns only.
+// Intentionally narrow: common HTML like </div> must NOT be flagged.
+const SUSPICIOUS_MARKUP_RE =
+  /(<parameter\b|<\/parameter\b|<antml[_:]|<\/?invoke\b|<function_calls\b)/i;
+
+// HTML entities the model should never produce (prompt already forbids them).
+const HTML_ENTITY_RE = /&(?:lt|gt|amp|quot|apos|#\d+|#x[\da-f]+);/i;
+
+// Non-Latin alphabet characters (Cyrillic, Greek, Arabic, etc.) in spoken text.
+// Allowed: latin letters, digits, standard pt-BR punctuation, spaces, newlines,
+// common code punctuation used in suggestedFix, and code-block backticks.
+const NON_LATIN_SPEECH_RE = /[Ѐ-ӿͰ-Ͽ؀-ۿ]/u;
+
+const FLY_SPEECH_MAX_CHARS = 400;
+
+const REQUIRED_FIELDS: Array<keyof RawFeedback> = ["flySpeech", "socraticQuestion", "suggestedFix"];
 
 /**
  * Returns the names of the fields that failed validation — empty means valid.
@@ -35,10 +50,46 @@ export function findInvalidFields(raw: unknown): string[] {
     const value = record[field];
     if (typeof value !== "string" || value.trim() === "" || SUSPICIOUS_MARKUP_RE.test(value)) {
       invalid.push(field);
+      continue;
+    }
+    if (HTML_ENTITY_RE.test(value)) {
+      invalid.push(field);
+      continue;
+    }
+    if (field === "flySpeech") {
+      if (value.length > FLY_SPEECH_MAX_CHARS || NON_LATIN_SPEECH_RE.test(value)) {
+        invalid.push(field);
+      }
     }
   }
 
   return invalid;
+}
+
+// Patterns that indicate the fix itself still uses the dangerous construct.
+// Used for a deterministic retry: if the model's fix triggers one of these
+// the call is retried once; on second failure, getFallbackFix replaces it.
+const UNSAFE_FIX_PATTERNS: Array<{ category: string; re: RegExp }> = [
+  { category: "dangerous-eval", re: /\beval\s*\(|\bnew\s+Function\s*\(/ },
+  { category: "unsafe-innerHTML", re: /\.innerHTML\s*=/ },
+];
+
+/** Returns false when the suggested fix still uses the dangerous pattern for this category. */
+export function isSafeFix(suggestedFix: string, category: string): boolean {
+  const pattern = UNSAFE_FIX_PATTERNS.find((p) => p.category === category);
+  if (!pattern) return true;
+  return !pattern.re.test(suggestedFix);
+}
+
+/** Text-only fallback used when two attempts both produce an unsafe fix. */
+function getFallbackFix(category: string): string {
+  if (category === "dangerous-eval") {
+    return "Use uma biblioteca como mathjs ou expr-eval para avaliar expressões sem expor o motor JavaScript.";
+  }
+  if (category === "unsafe-innerHTML") {
+    return "Crie o elemento com createElement e atribua o valor do usuário via textContent, nunca via innerHTML.";
+  }
+  return "";
 }
 
 type FeedbackOutcome =
@@ -61,29 +112,70 @@ export async function generateFeedback(
   code: Map<string, string>,
   provider: AIProvider,
   language: SupportedLanguage = "pt-BR",
-  onError?: ErrorReporter
+  onError?: ErrorReporter,
+  onTotalUsage?: (usage: TokenUsage) => void
 ): Promise<EducationalFeedback[]> {
   if (findings.length === 0) {
     return [];
   }
 
+  let accUsage: TokenUsage = { inputTokens: 0, outputTokens: 0, estimatedCostUsd: 0 };
+
   const settled = await Promise.allSettled(
     findings.map(async (finding): Promise<FeedbackOutcome> => {
       const fileCode = code.get(finding.file) ?? "";
-      const raw = await provider.generateFeedback(finding, fileCode, language);
 
+      const callOnce = (): Promise<RawFeedback> =>
+        provider.generateFeedback(finding, fileCode, language, (u) => {
+          accUsage = addUsage(accUsage, u);
+        });
+
+      const raw = await callOnce();
       const invalidFields = findInvalidFields(raw);
+
       if (invalidFields.length > 0) {
         return { status: "invalid", invalidFields, rawResponse: JSON.stringify(raw) };
+      }
+
+      // If the fix still uses the dangerous pattern, retry once.
+      if (!isSafeFix(raw.suggestedFix, finding.category)) {
+        let safeFix: string;
+        try {
+          const retry = await callOnce();
+          const retryInvalid = findInvalidFields(retry);
+          if (retryInvalid.length === 0 && isSafeFix(retry.suggestedFix, finding.category)) {
+            return {
+              status: "ok",
+              feedback: {
+                findingId: finding.id,
+                flySpeech: retry.flySpeech,
+                socraticQuestion: retry.socraticQuestion,
+                suggestedFix: retry.suggestedFix,
+              },
+            };
+          }
+          // Retry also produced an unsafe or invalid fix — use text-only fallback.
+          safeFix = getFallbackFix(finding.category) || raw.suggestedFix;
+        } catch {
+          // Retry threw — fall back to text description.
+          safeFix = getFallbackFix(finding.category) || raw.suggestedFix;
+        }
+        return {
+          status: "ok",
+          feedback: {
+            findingId: finding.id,
+            flySpeech: raw.flySpeech,
+            socraticQuestion: raw.socraticQuestion,
+            suggestedFix: safeFix,
+          },
+        };
       }
 
       return {
         status: "ok",
         feedback: {
           findingId: finding.id,
-          whatIsWrong: raw.whatIsWrong,
-          whyItMatters: raw.whyItMatters,
-          realWorldConsequence: raw.realWorldConsequence,
+          flySpeech: raw.flySpeech,
           socraticQuestion: raw.socraticQuestion,
           suggestedFix: raw.suggestedFix,
         },
@@ -168,5 +260,6 @@ export async function generateFeedback(
     });
   }
 
+  onTotalUsage?.(accUsage);
   return results;
 }

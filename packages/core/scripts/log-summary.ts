@@ -109,6 +109,34 @@ function printRunsSection(runs: RunSummary[], recentLimit: number): void {
 
   const timestamps = runs.map((r) => r.timestamp).sort();
 
+  // Token/cost aggregation (only for runs that have usage data)
+  const runsWithAnalysis = runs.filter((r) => r.analysisTokens);
+  const runsWithFeedback = runs.filter((r) => r.feedbackTokens);
+  const totalAnalysisCost = runsWithAnalysis.reduce(
+    (sum, r) => sum + (r.analysisTokens?.estimatedCostUsd ?? 0),
+    0
+  );
+  const totalFeedbackCost = runsWithFeedback.reduce(
+    (sum, r) => sum + (r.feedbackTokens?.estimatedCostUsd ?? 0),
+    0
+  );
+  const totalAnalysisIn = runsWithAnalysis.reduce(
+    (sum, r) => sum + (r.analysisTokens?.inputTokens ?? 0),
+    0
+  );
+  const totalAnalysisOut = runsWithAnalysis.reduce(
+    (sum, r) => sum + (r.analysisTokens?.outputTokens ?? 0),
+    0
+  );
+  const totalFeedbackIn = runsWithFeedback.reduce(
+    (sum, r) => sum + (r.feedbackTokens?.inputTokens ?? 0),
+    0
+  );
+  const totalFeedbackOut = runsWithFeedback.reduce(
+    (sum, r) => sum + (r.feedbackTokens?.outputTokens ?? 0),
+    0
+  );
+
   console.log(`  Execuções registradas : ${runs.length}`);
   console.log(`  Período               : ${timestamps[0]} → ${timestamps[timestamps.length - 1]}`);
   console.log(`  Achados (total)       : ${totalFindings}`);
@@ -122,6 +150,28 @@ function printRunsSection(runs: RunSummary[], recentLimit: number): void {
     `  Severidade            : ${severity.critical} critical, ` +
       `${severity.important} important, ${severity.suggestion} suggestion`
   );
+
+  if (runsWithAnalysis.length > 0) {
+    const n = runsWithAnalysis.length;
+    console.log(
+      `  Análise (tokens/exec) : ${Math.round(totalAnalysisIn / n)} in / ` +
+        `${Math.round(totalAnalysisOut / n)} out` +
+        ` — US$ ${(totalAnalysisCost / n).toFixed(4)} médio`
+    );
+  }
+  if (runsWithFeedback.length > 0) {
+    const n = runsWithFeedback.length;
+    console.log(
+      `  Feedback (tokens/exec): ${Math.round(totalFeedbackIn / n)} in / ` +
+        `${Math.round(totalFeedbackOut / n)} out` +
+        ` — US$ ${(totalFeedbackCost / n).toFixed(4)} médio`
+    );
+  }
+  if (runsWithAnalysis.length > 0 || runsWithFeedback.length > 0) {
+    const totalCost = totalAnalysisCost + totalFeedbackCost;
+    const n = Math.max(runsWithAnalysis.length, runsWithFeedback.length);
+    console.log(`  Custo total médio/exec: US$ ${(totalCost / n).toFixed(4)}`);
+  }
 
   console.log(`\n  Últimas ${Math.min(recentLimit, runs.length)} execuções:`);
   console.log(

@@ -1,6 +1,7 @@
 import { createEngine } from "@secretlint/node";
 import { readFileSync } from "fs";
 import { Finding, TriageCategory, generateFindingId } from "../types";
+import { expandToBlock } from "../shared/expandToBlock";
 
 type SecretlintMessage = {
   message: string;
@@ -61,14 +62,19 @@ export async function detectSecrets(filePath: string): Promise<Finding[]> {
   const fileResult = parsed[0];
   if (!fileResult) return [];
 
-  return fileResult.messages.map((msg): Finding => ({
-    id: generateFindingId(filePath, msg.loc.start.line, CATEGORY),
-    file: filePath,
-    startLine: msg.loc.start.line,
-    endLine: msg.loc.end.line,
-    severity: "critical",
-    category: CATEGORY,
-    origin: "triage",
-    technicalDescription: msg.message,
-  }));
+  return fileResult.messages.map((msg): Finding => {
+    const { startLine, endLine } = expandToBlock(content, msg.loc.start.line, msg.loc.end.line, {
+      fileName: filePath,
+    });
+    return {
+      id: generateFindingId(filePath, startLine, CATEGORY),
+      file: filePath,
+      startLine,
+      endLine,
+      severity: "critical",
+      category: CATEGORY,
+      origin: "triage",
+      technicalDescription: msg.message,
+    };
+  });
 }

@@ -64,7 +64,7 @@ porque duas execuções podem rodar com poucos segundos de diferença.
 ## `runs.jsonl` — resumo de cada execução
 
 ```
-{"runId":"1758400500000-a1b2c3","timestamp":"2026-09-20T22:15:00.000Z","targetPath":"test-scenarios","totalFiles":14,"triageFindings":11,"analysisFindings":45,"totalFindings":56,"feedbacksGenerated":53,"feedbacksExcluded":3,"findingsBySeverity":{"critical":22,"important":30,"suggestion":4},"language":"pt-BR","durationMs":184320}
+{"runId":"1758400500000-a1b2c3","timestamp":"2026-09-20T22:15:00.000Z","targetPath":"test-scenarios","totalFiles":14,"triageFindings":11,"analysisFindings":45,"totalFindings":56,"feedbacksGenerated":53,"feedbacksExcluded":3,"findingsBySeverity":{"critical":22,"important":30,"suggestion":4},"language":"pt-BR","durationMs":184320,"analysisTokens":{"inputTokens":12400,"outputTokens":830,"cacheCreationTokens":0,"cacheReadTokens":0,"estimatedCostUsd":0.013240},"feedbackTokens":{"inputTokens":68900,"outputTokens":14200,"cacheCreationTokens":1180,"cacheReadTokens":67720,"estimatedCostUsd":0.066332}}
 ```
 
 | Campo                                                   | O que é                                                                                                                                     |
@@ -78,6 +78,8 @@ porque duas execuções podem rodar com poucos segundos de diferença.
 | `findingsBySeverity`                                    | Contagem por `critical` / `important` / `suggestion`.                                                                                       |
 | `language`                                              | Idioma do feedback gerado.                                                                                                                  |
 | `durationMs`                                            | Duração total da execução.                                                                                                                  |
+| `analysisTokens` *(opcional)*                           | Soma de tokens de todas as chamadas do Agente de Análise: `inputTokens`, `outputTokens`, `cacheCreationTokens`, `cacheReadTokens`, `estimatedCostUsd`. Ausente se `--only-triage` foi usado ou o provider não reporta uso. |
+| `feedbackTokens` *(opcional)*                           | Idem para o Agente de Feedback Educativo. Ausente se `--no-feedback` / `--only-triage` foi usado.                                          |
 
 **Contrato de privacidade:** este arquivo nunca contém código-fonte, saída de
 LLM nem `technicalDescription`. Só números, categorias e o nome da pasta. Pode
@@ -182,6 +184,11 @@ EXECUÇÕES (runs.jsonl)
   Duração média         : 198ms
   Feedback bem-sucedido : 30/33 (90.9%)
   Severidade            : 24 critical, 9 important, 0 suggestion
+
+  Tokens (médias por execução):
+    Análise Contextual : 4133 in / 277 out — US$ 0.0044
+    Feedback Educativo : 22967 in / 4733 out — US$ 0.0372 (cache: 393 write, 22574 read)
+    Total              :                        US$ 0.0416/execução
 
   Últimas 3 execuções:
   runId                  pasta              achados  feedback   taxa  duração

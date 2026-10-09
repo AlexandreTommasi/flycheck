@@ -4,20 +4,14 @@ import * as t from "@babel/types";
 import { readFileSync } from "fs";
 import path from "path";
 import { Finding, TriageCategory, generateFindingId } from "../types";
+import { inferPlugins } from "../shared/parserConfig";
+import { expandToBlock } from "../shared/expandToBlock";
 
 // @babel/traverse interop: in CJS context .default is the function; in ESM context _traverse already is the function
 const traverse: typeof _traverse =
   (_traverse as unknown as { default: typeof _traverse }).default ?? _traverse;
 
 const SQL_METHODS = new Set(["query", "execute", "run"]);
-
-function inferPlugins(ext: string): Parameters<typeof parse>[1] {
-  const plugins: Parameters<typeof parse>[1] = { sourceType: "unambiguous", errorRecovery: true };
-  if (ext === ".ts") plugins.plugins = ["typescript"];
-  else if (ext === ".tsx") plugins.plugins = ["typescript", "jsx"];
-  else if (ext === ".jsx") plugins.plugins = ["jsx"];
-  return plugins;
-}
 
 function createFinding(
   filePath: string,
@@ -52,6 +46,10 @@ export function detectDangerousPatterns(filePath: string): Finding[] {
 
   const findings: Finding[] = [];
 
+  function expand(rawStart: number, rawEnd: number): { startLine: number; endLine: number } {
+    return expandToBlock(content, rawStart, rawEnd, { fileName: filePath });
+  }
+
   traverse(ast, {
     CallExpression(nodePath) {
       const { node } = nodePath;
@@ -61,14 +59,15 @@ export function detectDangerousPatterns(filePath: string): Finding[] {
         const arg = node.arguments[0];
         if (arg && !t.isStringLiteral(arg)) {
           const loc = node.loc!;
+          const { startLine, endLine } = expand(loc.start.line, loc.end.line);
           findings.push(
             createFinding(
               filePath,
               "dangerous-eval",
               "critical",
               "Use of eval() with dynamic expression — allows arbitrary code execution",
-              loc.start.line,
-              loc.end.line
+              startLine,
+              endLine
             )
           );
         }
@@ -88,14 +87,15 @@ export function detectDangerousPatterns(filePath: string): Finding[] {
 
         if (isDynamic) {
           const loc = node.loc!;
+          const { startLine, endLine } = expand(loc.start.line, loc.end.line);
           findings.push(
             createFinding(
               filePath,
               "sql-injection",
               "critical",
               "String concatenation in SQL query — use named parameters or prepared statements",
-              loc.start.line,
-              loc.end.line
+              startLine,
+              endLine
             )
           );
         }
@@ -110,14 +110,15 @@ export function detectDangerousPatterns(filePath: string): Finding[] {
         node.arguments.some((arg) => !t.isStringLiteral(arg))
       ) {
         const loc = node.loc!;
+        const { startLine, endLine } = expand(loc.start.line, loc.end.line);
         findings.push(
           createFinding(
             filePath,
             "dangerous-eval",
             "critical",
             "Use of new Function() with dynamic argument — equivalent to eval()",
-            loc.start.line,
-            loc.end.line
+            startLine,
+            endLine
           )
         );
       }
@@ -132,14 +133,15 @@ export function detectDangerousPatterns(filePath: string): Finding[] {
         !t.isStringLiteral(node.right)
       ) {
         const loc = node.loc!;
+        const { startLine, endLine } = expand(loc.start.line, loc.end.line);
         findings.push(
           createFinding(
             filePath,
             "unsafe-innerHTML",
             "important",
             "Assignment to innerHTML with non-literal value — XSS risk",
-            loc.start.line,
-            loc.end.line
+            startLine,
+            endLine
           )
         );
       }
@@ -150,14 +152,15 @@ export function detectDangerousPatterns(filePath: string): Finding[] {
       // dangerouslySetInnerHTML is always flagged: value is never a string literal in JSX
       if (t.isJSXIdentifier(node.name, { name: "dangerouslySetInnerHTML" })) {
         const loc = node.loc!;
+        const { startLine, endLine } = expand(loc.start.line, loc.end.line);
         findings.push(
           createFinding(
             filePath,
             "unsafe-innerHTML",
             "important",
             "Use of dangerouslySetInnerHTML — XSS risk if content is not sanitized",
-            loc.start.line,
-            loc.end.line
+            startLine,
+            endLine
           )
         );
       }
@@ -172,14 +175,15 @@ export function detectDangerousPatterns(filePath: string): Finding[] {
 
       if (isRejectUnauthorized && t.isBooleanLiteral(node.value, { value: false })) {
         const loc = node.loc!;
+        const { startLine, endLine } = expand(loc.start.line, loc.end.line);
         findings.push(
           createFinding(
             filePath,
             "tls-disabled",
             "important",
             "TLS disabled via rejectUnauthorized: false — connections without certificate validation",
-            loc.start.line,
-            loc.end.line
+            startLine,
+            endLine
           )
         );
       }

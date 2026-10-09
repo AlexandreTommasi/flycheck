@@ -24,3 +24,6 @@ coverage/
 
 # Sistema
 .DS_Store
+
+# Arquivos de configuração do GitHub Actions
+pr-body.md

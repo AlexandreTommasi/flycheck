@@ -4,7 +4,14 @@ import { appendErrorEvent, appendRunSummary, resolveLogDir } from "./logWriter";
 import { maskSecrets } from "./maskSecrets";
 import { createRunId } from "./runId";
 import { scrubPaths } from "./scrubPaths";
-import type { ErrorReporter, PipelineErrorEvent, ReportedError, RunSummary } from "./types";
+import type {
+  AgentTokenSummary,
+  ErrorReporter,
+  PipelineErrorEvent,
+  ReportedError,
+  RunSummary,
+} from "./types";
+import type { TokenUsage } from "../providers/types";
 
 export interface RunLoggerOptions {
   /** Folder NAME being analyzed — never the absolute path (see RunSummary). */
@@ -36,6 +43,18 @@ export interface RunStats {
   feedbacksExcluded: number;
   findings: Finding[];
   language?: SupportedLanguage;
+  analysisTokens?: TokenUsage;
+  feedbackTokens?: TokenUsage;
+}
+
+function toAgentTokenSummary(u: TokenUsage): AgentTokenSummary {
+  return {
+    inputTokens: u.inputTokens,
+    outputTokens: u.outputTokens,
+    cacheCreationTokens: u.cacheCreationTokens ?? 0,
+    cacheReadTokens: u.cacheReadTokens ?? 0,
+    estimatedCostUsd: u.estimatedCostUsd,
+  };
 }
 
 export interface RunLogger {
@@ -120,6 +139,8 @@ export function createRunLogger(options: RunLoggerOptions): RunLogger {
         findingsBySeverity: countBySeverity(stats.findings),
         language: stats.language ?? "pt-BR",
         durationMs: Date.now() - startedAt,
+        ...(stats.analysisTokens && { analysisTokens: toAgentTokenSummary(stats.analysisTokens) }),
+        ...(stats.feedbackTokens && { feedbackTokens: toAgentTokenSummary(stats.feedbackTokens) }),
       };
 
       try {

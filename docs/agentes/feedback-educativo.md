@@ -2,7 +2,7 @@
 
 **Tipo:** LLM (usa modelo de linguagem)
 **Pacote:** `packages/core/src/feedback/`
-**Ponto de entrada:** `generateFeedback(findings, code, provider, language?, onError?): Promise<EducationalFeedback[]>`
+**Ponto de entrada:** `generateFeedback(findings, code, provider, language?, onError?, onTotalUsage?): Promise<EducationalFeedback[]>`
 
 ---
 
@@ -33,7 +33,8 @@ export async function generateFeedback(
   code: Map<string, string>,
   provider: AIProvider,
   language: SupportedLanguage = "pt-BR",
-  onError?: ErrorReporter
+  onError?: ErrorReporter,
+  onTotalUsage?: (usage: TokenUsage) => void
 ): Promise<EducationalFeedback[]>
 ```
 
@@ -45,6 +46,7 @@ export async function generateFeedback(
 - `onError` — callback opcional chamado a cada achado descartado (ver
   [Reporte de erros](#reporte-de-erros)). Omitir não muda o comportamento: o
   agente continua avisando no `console.warn` e seguindo com os demais achados.
+- `onTotalUsage` — callback opcional chamado com a soma dos tokens consumidos em todos os achados após o processamento paralelo. Recebe um `TokenUsage` com `inputTokens`, `outputTokens`, `estimatedCostUsd` e campos de cache opcionais.
 
 O agente também exporta `findInvalidFields(raw): string[]`, usado internamente
 pela validação e testável isoladamente.
@@ -93,11 +95,14 @@ sistematicamente numa certa categoria.
 ## Contexto de código enviado ao LLM
 
 O agente não envia o arquivo inteiro para cada chamada — extrai um trecho de
-contexto ao redor do problema:
+contexto ao redor do problema via `extractCodeContext()` em `src/feedback/prompt.ts`:
 
 - **Arquivo pequeno (≤ 40 linhas):** envia o arquivo inteiro
 - **Arquivo maior:** envia `startLine − 5` até `endLine + 5` (5 linhas de
   contexto antes e depois do trecho problemático)
+
+Todas as linhas retornadas têm o número de linha prefixado (`"42 | código"`),
+o que permite ao modelo referenciar linhas exatas no `suggestedFix`.
 
 Essa escolha equilibra contexto suficiente para o modelo entender o problema
 com economia de tokens (e foco na explicação certa).
@@ -123,8 +128,8 @@ type SupportedLanguage = "pt-BR";
 | `"pt-BR"` | ✅ implementado em `AnthropicProvider` |
 
 O prompt enviado ao modelo é inteiramente em português brasileiro. Os nomes dos campos
-do schema (`whatIsWrong`, `whyItMatters`, etc.) ficam em inglês por convenção de código;
-o conteúdo gerado pelo modelo é em português.
+do schema (`flySpeech`, `socraticQuestion`, `suggestedFix`) ficam em inglês por convenção
+de código; o conteúdo gerado pelo modelo é em português.
 
 ---
 
@@ -135,8 +140,8 @@ O método `generateFeedback` foi adicionado à interface `AIProvider`:
 ```typescript
 // packages/core/src/providers/types.ts
 interface AIProvider {
-  analyzeCode(code: string, triageFindings: Finding[], fileName: string): Promise<RawFinding[]>;
-  generateFeedback(finding: Finding, code: string, language: SupportedLanguage): Promise<RawFeedback>;
+  analyzeCode(code: string, triageFindings: Finding[], fileName: string, onUsage?: (usage: TokenUsage) => void): Promise<RawFinding[]>;
+  generateFeedback(finding: Finding, code: string, language: SupportedLanguage, onUsage?: (usage: TokenUsage) => void): Promise<RawFeedback>;
 }
 ```
 
@@ -158,6 +163,15 @@ texto livre.
 **Modelo atual:** `claude-haiku-4-5-20251001` (barato para desenvolvimento).
 Trocar por modelo mais capaz antes da entrega final — ver TODO em `anthropic.ts`.
 
+**`max_tokens`:** 500. O Feedback gera 3 campos curtos (`flySpeech` ≤ 400 chars,
+`socraticQuestion` ~1 frase, `suggestedFix` ≤ 3 linhas de código), totalizando
+~150–350 tokens de output. 500 garante margem sem desperdiçar janela de contexto.
+
+**Prompt caching:** o `FEEDBACK_SYSTEM_PROMPT` (~850 tokens) está abaixo do mínimo
+de 1024 tokens exigido pelo haiku-4-5 para caching, portanto o caching não está
+ativo no momento. O bloco estático é mantido separado do conteúdo dinâmico
+para facilitar a ativação do cache se o prompt crescer com exemplos adicionais.
+
 ---
 
 ## Contrato de saída
@@ -166,11 +180,9 @@ Trocar por modelo mais capaz antes da entrega final — ver TODO em `anthropic.t
 // packages/core/src/types.ts
 interface EducationalFeedback {
   findingId: string;            // id do Finding original (referência cruzada)
-  whatIsWrong: string;
-  whyItMatters: string;
-  realWorldConsequence: string;
-  socraticQuestion: string;
-  suggestedFix: string;
+  flySpeech: string;            // a mosca fala em 1ª pessoa; máx 400 chars
+  socraticQuestion: string;     // 1 pergunta que estimula reflexão
+  suggestedFix: string;         // ≤ 3 linhas de código + 1 frase de contexto
 }
 ```
 
@@ -194,8 +206,8 @@ dados configuráveis sem chamar nenhuma API. Cobertura em `src/feedback/index.te
 - Código correto do arquivo enviado para cada achado (sem cruzamento entre arquivos)
 - Arquivo ausente no mapa de código → usa string vazia (não lança exceção)
 - Provider lança exceção em um achado → achado excluído, demais feedbacks retornados normalmente (`Promise.allSettled`)
-- Feedback com campo vazio ou markup XML suspeito → achado excluído, demais retornados normalmente
-- `findInvalidFields` isolado: resposta válida, campo vazio, markup suspeito em vários campos, resposta que nem é objeto
+- Feedback com campo vazio, markup XML suspeito, entidade HTML ou cirílico em `flySpeech` → achado excluído, demais retornados normalmente
+- `findInvalidFields` isolado: resposta válida, campo vazio, markup suspeito, entidade HTML (`&lt;`), cirílico em `flySpeech`, resposta que nem é objeto
 - Reporte de erro: `truncation` preserva o conteúdo parcial; `validation` lista os `invalidFields`; resposta malformada vira `validation`; qualquer outra exceção vira `api-exception` com stack de 3 linhas
 - Um evento por achado falho, nenhum para os bem-sucedidos
 - Sem `onError`, o comportamento é idêntico ao anterior

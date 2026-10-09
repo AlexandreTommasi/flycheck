@@ -48,16 +48,34 @@ Detectados via [secretlint](https://github.com/secretlint/secretlint) com o pres
 
 ```typescript
 interface Finding {
-  id: string;         // sha256(file + startLine + category)[0:12]
+  id: string;         // sha256(file + startLine + category)[0:12], calculado APÓS expansão
   file: string;       // caminho absoluto
-  startLine: number;
-  endLine: number;
+  startLine: number;  // início do statement/Declaration que contém o problema
+  endLine: number;    // fim do mesmo bloco
   severity: "critical" | "important" | "suggestion";
   category: string;   // valor de TriageCategory
   origin: "triage";   // sempre "triage" para achados deste agente
   technicalDescription: string;
 }
 ```
+
+## Regra do bloco exato
+
+Após detectar um problema pelo nó AST (expressão ou propriedade), o agente
+chama `expandToBlock` para expandir o range ao menor *statement* ou
+*Declaration* da AST que contém aquele nó. A mosca pousa no bloco inteiro,
+não só na linha da expressão.
+
+- Um `ObjectProperty` (`rejectUnauthorized: false`) expande para a
+  `VariableDeclaration` que o contém.
+- Um segredo na segunda linha de um `const` multilinha expande para o `const`
+  inteiro.
+- Se o bloco pai exceder `maxLines` (padrão 25) ou o parse falhar, o range
+  original é mantido.
+
+O `id` é recalculado com o `startLine` expandido. Achados que, após
+expansão, caem no mesmo bloco (mesmo `startLine` e `category`) são
+deduplicados — mantém-se o de maior severidade, com aviso no stderr.
 
 ---
 

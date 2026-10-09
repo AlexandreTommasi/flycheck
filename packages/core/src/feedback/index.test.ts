@@ -3,7 +3,7 @@ import type { Finding } from "../types";
 import type { ReportedError } from "../logging/types";
 import { MalformedResponseError, TruncatedResponseError } from "../providers/errors";
 import type { AIProvider, RawFeedback, RawFinding } from "../providers/types";
-import { findInvalidFields, generateFeedback } from "./index";
+import { findInvalidFields, generateFeedback, isSafeFix } from "./index";
 
 function makeFinding(overrides: Partial<Finding> = {}): Finding {
   return {
@@ -21,11 +21,10 @@ function makeFinding(overrides: Partial<Finding> = {}): Finding {
 
 function makeRawFeedback(overrides: Partial<RawFeedback> = {}): RawFeedback {
   return {
-    whatIsWrong: "The input is used without checking if it is valid.",
-    whyItMatters: "An invalid value could break the calculation silently.",
-    realWorldConsequence: "A user entering a negative number would see a wrong total.",
-    socraticQuestion: "What would happen if someone typed their name in the price field?",
-    suggestedFix: "Add a check: if (typeof amount !== 'number' || amount < 0) throw new Error(...)",
+    flySpeech:
+      "Pousei aqui porque o valor não é validado antes de ser usado. Isso pode causar resultados errados silenciosamente.",
+    socraticQuestion: "Se alguém digitasse o próprio nome no campo de preço, o que aconteceria?",
+    suggestedFix: "if (typeof amount !== 'number' || amount < 0) throw new Error('Valor inválido')",
     ...overrides,
   };
 }
@@ -66,7 +65,7 @@ describe("generateFeedback", () => {
 
   it("maps a single finding to EducationalFeedback with correct findingId", async () => {
     const finding = makeFinding({ id: "findingid0001" });
-    const raw = makeRawFeedback({ whatIsWrong: "Custom explanation" });
+    const raw = makeRawFeedback({ flySpeech: "Fala personalizada da mosca." });
     const provider = new FakeProvider(new Map([["findingid0001", raw]]));
 
     const result = await generateFeedback(
@@ -78,9 +77,7 @@ describe("generateFeedback", () => {
     expect(result).toHaveLength(1);
     const fb = result[0]!;
     expect(fb.findingId).toBe("findingid0001");
-    expect(fb.whatIsWrong).toBe("Custom explanation");
-    expect(fb.whyItMatters).toBe(raw.whyItMatters);
-    expect(fb.realWorldConsequence).toBe(raw.realWorldConsequence);
+    expect(fb.flySpeech).toBe("Fala personalizada da mosca.");
     expect(fb.socraticQuestion).toBe(raw.socraticQuestion);
     expect(fb.suggestedFix).toBe(raw.suggestedFix);
   });
@@ -92,9 +89,9 @@ describe("generateFeedback", () => {
 
     const provider = new FakeProvider(
       new Map([
-        ["aaaa00000001", makeRawFeedback({ whatIsWrong: "Problem A" })],
-        ["bbbb00000002", makeRawFeedback({ whatIsWrong: "Problem B" })],
-        ["cccc00000003", makeRawFeedback({ whatIsWrong: "Problem C" })],
+        ["aaaa00000001", makeRawFeedback({ flySpeech: "Problema A" })],
+        ["bbbb00000002", makeRawFeedback({ flySpeech: "Problema B" })],
+        ["cccc00000003", makeRawFeedback({ flySpeech: "Problema C" })],
       ])
     );
 
@@ -111,11 +108,10 @@ describe("generateFeedback", () => {
       "bbbb00000002",
       "cccc00000003",
     ]);
-    expect(result.map((f) => f.whatIsWrong)).toEqual(["Problem A", "Problem B", "Problem C"]);
+    expect(result.map((f) => f.flySpeech)).toEqual(["Problema A", "Problema B", "Problema C"]);
   });
 
   it("calls provider once per finding (parallel execution)", async () => {
-    // Verify each finding triggers exactly one provider call regardless of resolution order.
     const resolutionOrder: string[] = [];
 
     const findings = [
@@ -124,8 +120,6 @@ describe("generateFeedback", () => {
       makeFinding({ id: "id3", startLine: 3 }),
     ];
 
-    // Stagger resolution: id3 resolves first, id1 last — tests that output order
-    // still matches input order regardless of promise resolution order.
     const delays: Record<string, number> = { id1: 30, id2: 10, id3: 0 };
 
     const parallelProvider: AIProvider = {
@@ -135,22 +129,19 @@ describe("generateFeedback", () => {
       async generateFeedback(finding: Finding): Promise<RawFeedback> {
         await new Promise((resolve) => setTimeout(resolve, delays[finding.id] ?? 0));
         resolutionOrder.push(finding.id);
-        return makeRawFeedback({ whatIsWrong: `Feedback for ${finding.id}` });
+        return makeRawFeedback({ flySpeech: `Feedback for ${finding.id}` });
       },
     };
 
     const code = new Map([["/project/app.ts", "const x = 1;"]]);
     const result = await generateFeedback(findings, code, parallelProvider);
 
-    // All three were called
     expect(result).toHaveLength(3);
-
-    // Promises resolved out of order (id3 → id2 → id1) but output is in input order
     expect(resolutionOrder).toEqual(["id3", "id2", "id1"]);
     expect(result.map((f) => f.findingId)).toEqual(["id1", "id2", "id3"]);
-    expect(result[0]!.whatIsWrong).toBe("Feedback for id1");
-    expect(result[1]!.whatIsWrong).toBe("Feedback for id2");
-    expect(result[2]!.whatIsWrong).toBe("Feedback for id3");
+    expect(result[0]!.flySpeech).toBe("Feedback for id1");
+    expect(result[1]!.flySpeech).toBe("Feedback for id2");
+    expect(result[2]!.flySpeech).toBe("Feedback for id3");
   });
 
   it("passes the correct file code for each finding", async () => {
@@ -207,7 +198,7 @@ describe("generateFeedback", () => {
         if (finding.id === "bad002") {
           throw new Error("LLM call failed");
         }
-        return makeRawFeedback({ whatIsWrong: "Valid feedback" });
+        return makeRawFeedback({ flySpeech: "Feedback válido da mosca." });
       },
     };
 
@@ -215,38 +206,53 @@ describe("generateFeedback", () => {
 
     expect(result).toHaveLength(1);
     expect(result[0]!.findingId).toBe("good001");
-    expect(result[0]!.whatIsWrong).toBe("Valid feedback");
+    expect(result[0]!.flySpeech).toBe("Feedback válido da mosca.");
   });
 
-  it("skips a finding whose feedback has an empty field or suspicious XML markup", async () => {
+  it("skips a finding whose feedback has an empty field", async () => {
     const emptyField = makeFinding({ id: "empty01", startLine: 1 });
-    const xmlMarkup = makeFinding({ id: "xml002", startLine: 2 });
-    const goodFinding = makeFinding({ id: "good03", startLine: 3 });
+    const goodFinding = makeFinding({ id: "good02", startLine: 2 });
     const code = new Map([["/project/app.ts", "const x = 1;"]]);
 
-    const malformedProvider: AIProvider = {
+    const provider: AIProvider = {
       async analyzeCode(): Promise<RawFinding[]> {
         return [];
       },
       async generateFeedback(finding: Finding): Promise<RawFeedback> {
         if (finding.id === "empty01") {
-          return makeRawFeedback({ whatIsWrong: "" });
+          return makeRawFeedback({ flySpeech: "" });
         }
-        if (finding.id === "xml002") {
-          return makeRawFeedback({ suggestedFix: "Use </input> correctly" });
-        }
-        return makeRawFeedback({ whatIsWrong: "Good feedback" });
+        return makeRawFeedback({ flySpeech: "Tudo certo aqui." });
       },
     };
 
-    const result = await generateFeedback(
-      [emptyField, xmlMarkup, goodFinding],
-      code,
-      malformedProvider
-    );
+    const result = await generateFeedback([emptyField, goodFinding], code, provider);
 
     expect(result).toHaveLength(1);
-    expect(result[0]!.findingId).toBe("good03");
+    expect(result[0]!.findingId).toBe("good02");
+  });
+
+  it("skips a finding whose flySpeech exceeds 400 characters", async () => {
+    const longSpeech = makeFinding({ id: "long01", startLine: 1 });
+    const goodFinding = makeFinding({ id: "good02", startLine: 2 });
+    const code = new Map([["/project/app.ts", "const x = 1;"]]);
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(finding: Finding): Promise<RawFeedback> {
+        if (finding.id === "long01") {
+          return makeRawFeedback({ flySpeech: "x".repeat(401) });
+        }
+        return makeRawFeedback();
+      },
+    };
+
+    const result = await generateFeedback([longSpeech, goodFinding], code, provider);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]!.findingId).toBe("good02");
   });
 });
 
@@ -259,17 +265,92 @@ describe("findInvalidFields", () => {
     expect(findInvalidFields(makeRawFeedback({ suggestedFix: "   " }))).toEqual(["suggestedFix"]);
   });
 
-  it("names every field carrying suspicious XML markup", () => {
-    const invalid = findInvalidFields(
-      makeRawFeedback({ whatIsWrong: "Use </input>", socraticQuestion: "<parameter name=x>" })
-    );
+  it("rejects flySpeech exceeding 400 characters", () => {
+    expect(findInvalidFields(makeRawFeedback({ flySpeech: "x".repeat(401) }))).toEqual([
+      "flySpeech",
+    ]);
+  });
 
-    expect(invalid).toEqual(["whatIsWrong", "socraticQuestion"]);
+  it("accepts flySpeech of exactly 400 characters", () => {
+    expect(findInvalidFields(makeRawFeedback({ flySpeech: "x".repeat(400) }))).toEqual([]);
+  });
+
+  it("names every field carrying suspicious XML/tool-call markup", () => {
+    const invalid = findInvalidFields(
+      makeRawFeedback({
+        flySpeech: "texto com <parameter name=x>",
+        socraticQuestion: "ok",
+      })
+    );
+    expect(invalid).toEqual(["flySpeech"]);
+  });
+
+  it("accepts common HTML tags like </div> in suggestedFix", () => {
+    expect(
+      findInvalidFields(makeRawFeedback({ suggestedFix: "Troque por <div> em vez de </script>" }))
+    ).toEqual([]);
+  });
+
+  it("rejects HTML entities (&lt; etc.) in any field", () => {
+    expect(findInvalidFields(makeRawFeedback({ suggestedFix: "Use &lt;div&gt; aqui" }))).toEqual([
+      "suggestedFix",
+    ]);
+
+    expect(
+      findInvalidFields(makeRawFeedback({ flySpeech: "código &amp; mais código ok" }))
+    ).toEqual(["flySpeech"]);
+  });
+
+  it("rejects Cyrillic characters in flySpeech", () => {
+    expect(findInvalidFields(makeRawFeedback({ flySpeech: "rouба de dados é grave" }))).toEqual([
+      "flySpeech",
+    ]);
+  });
+
+  it("accepts Cyrillic in suggestedFix (code may comment in any language)", () => {
+    // Validation of non-latin is intentionally applied only to flySpeech
+    expect(findInvalidFields(makeRawFeedback({ suggestedFix: "// тест\nconst x = 1;" }))).toEqual(
+      []
+    );
   });
 
   it("treats a non-object response as entirely invalid", () => {
-    expect(findInvalidFields("não é um objeto")).toHaveLength(5);
-    expect(findInvalidFields(null)).toHaveLength(5);
+    expect(findInvalidFields("não é um objeto")).toHaveLength(3);
+    expect(findInvalidFields(null)).toHaveLength(3);
+  });
+});
+
+describe("isSafeFix", () => {
+  it("rejects eval( in dangerous-eval fix", () => {
+    expect(isSafeFix("const r = eval(input)", "dangerous-eval")).toBe(false);
+  });
+
+  it("rejects new Function( in dangerous-eval fix", () => {
+    expect(isSafeFix("const fn = new Function('x', input)", "dangerous-eval")).toBe(false);
+  });
+
+  it("accepts mathjs evaluate in dangerous-eval fix", () => {
+    expect(isSafeFix("import { evaluate } from 'mathjs'; evaluate(expr)", "dangerous-eval")).toBe(
+      true
+    );
+  });
+
+  it("rejects .innerHTML = in unsafe-innerHTML fix", () => {
+    expect(isSafeFix("el.innerHTML = userInput", "unsafe-innerHTML")).toBe(false);
+  });
+
+  it("accepts textContent in unsafe-innerHTML fix", () => {
+    expect(
+      isSafeFix(
+        'const div = document.createElement("div"); div.textContent = msg;',
+        "unsafe-innerHTML"
+      )
+    ).toBe(true);
+  });
+
+  it("returns true for categories without a specific rule", () => {
+    expect(isSafeFix("anything goes", "sql-injection")).toBe(true);
+    expect(isSafeFix("anything goes", "missing-validation")).toBe(true);
   });
 });
 
@@ -297,7 +378,7 @@ describe("generateFeedback — error reporting", () => {
         throw new TruncatedResponseError(
           { findingId: "trunc001", category: "sql-injection", file: "/project/app.ts" },
           "max_tokens",
-          '[{"type":"tool_use","input":{"whatIsWrong":"O código conca'
+          '[{"type":"tool_use","input":{"flySpeech":"Pousei aqui porq'
         );
       },
     };
@@ -314,7 +395,7 @@ describe("generateFeedback — error reporting", () => {
       file: "/project/app.ts",
       stopReason: "max_tokens",
     });
-    expect((event as { rawResponse: string }).rawResponse).toContain("O código conca");
+    expect((event as { rawResponse: string }).rawResponse).toContain("Pousei aqui porq");
   });
 
   it("reports a validation failure listing the offending fields", async () => {
@@ -339,8 +420,7 @@ describe("generateFeedback — error reporting", () => {
       category: "unsafe-innerHTML",
       invalidFields: ["suggestedFix"],
     });
-    // The raw object is kept so the team can see exactly what the model returned.
-    expect((events[0] as { rawResponse: string }).rawResponse).toContain("whatIsWrong");
+    expect((events[0] as { rawResponse: string }).rawResponse).toContain("flySpeech");
   });
 
   it("reports a malformed response as a validation failure", async () => {
@@ -398,7 +478,7 @@ describe("generateFeedback — error reporting", () => {
         return [];
       },
       async generateFeedback(finding: Finding): Promise<RawFeedback> {
-        if (finding.id === "bad001") return makeRawFeedback({ whyItMatters: "" });
+        if (finding.id === "bad001") return makeRawFeedback({ flySpeech: "" });
         return makeRawFeedback();
       },
     };
@@ -423,5 +503,95 @@ describe("generateFeedback — error reporting", () => {
     };
 
     await expect(generateFeedback([finding], code, provider)).resolves.toEqual([]);
+  });
+});
+
+describe("generateFeedback — unsafe fix retry", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  const code = new Map([["/project/app.ts", "const x = 1;"]]);
+
+  it("retries when first fix uses eval and uses retry result if safe", async () => {
+    const finding = makeFinding({ id: "retry01", category: "dangerous-eval" });
+    let calls = 0;
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        calls++;
+        const fix =
+          calls === 1
+            ? "const r = eval(userInput)" // unsafe
+            : "import { evaluate } from 'mathjs'; evaluate(userInput)"; // safe
+        return makeRawFeedback({ suggestedFix: fix });
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(calls).toBe(2);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.suggestedFix).toContain("mathjs");
+  });
+
+  it("falls back to text description when both attempts produce unsafe fix", async () => {
+    const finding = makeFinding({ id: "retry02", category: "dangerous-eval" });
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        return makeRawFeedback({ suggestedFix: "const r = eval(userInput)" });
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.suggestedFix).not.toMatch(/\beval\s*\(/);
+    expect(results[0]!.suggestedFix).toContain("mathjs");
+  });
+
+  it("falls back when retry throws, still returns the finding with other fields intact", async () => {
+    const finding = makeFinding({ id: "retry03", category: "unsafe-innerHTML" });
+    let calls = 0;
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        calls++;
+        if (calls === 1) return makeRawFeedback({ suggestedFix: "el.innerHTML = userInput" });
+        throw new Error("rate limit");
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.suggestedFix).toContain("textContent");
+    expect(results[0]!.flySpeech).toContain("Pousei aqui porque");
+  });
+
+  it("does not retry for categories without an unsafe pattern (sql-injection)", async () => {
+    const finding = makeFinding({ id: "nortry01", category: "sql-injection" });
+    let calls = 0;
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        calls++;
+        return makeRawFeedback({ suggestedFix: "Use parameterized queries" });
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(calls).toBe(1);
+    expect(results).toHaveLength(1);
   });
 });

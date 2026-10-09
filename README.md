@@ -27,7 +27,14 @@ Software, INATEL).
   resumo estatístico em `packages/core/logs/runs.jsonl` e cada erro
   (truncamento, validação, exceção de API) uma linha detalhada em
   `errors.jsonl`, ligados por um `runId`. O comando `npm run log-summary`
-  mostra o agregado. 26 testes automatizados passando. Total: 76 testes.
+  mostra o agregado. 26 testes automatizados passando.
+- ✅ **Controle de custo** implementado: medição de tokens por agente com
+  estimativa de custo em USD (gravada em `runs.jsonl`); flags de economia
+  `--only-triage`, `--no-feedback`, `--max-findings N`, `--yes`; prompt do
+  Feedback envia só o bloco relevante (não o arquivo inteiro) com numeração
+  de linha; `max_tokens` do Feedback reduzido a 1500; prompt caching no
+  sistema de prompt do Feedback (~1150 tokens). 7 testes adicionais.
+  Total: **113 testes** passando.
 - 🚧 **Integração mínima com o VSCode**: implementada, ainda não validada
   em execução. O comando `FlyCheck: Analisar Workspace` conecta o pipeline
   completo (Triagem + Análise Contextual + Feedback Educativo) e imprime
@@ -140,9 +147,17 @@ Comando oficial para rodar o pipeline completo contra qualquer pasta
 
 ```bash
 cd packages/core
-npm run check                          # pergunta interativamente qual pasta analisar
-npm run check -- "caminho/da/pasta"    # ou passe a pasta direto
+npm run check                              # pergunta interativamente qual pasta analisar
+npm run check -- "caminho/da/pasta"        # ou passe a pasta direto
+npm run check -- . --only-triage           # só triagem (custo zero, sem API)
+npm run check -- . --no-feedback           # triagem + análise, sem feedback
+npm run check -- . --max-findings 10       # limita o feedback a 10 achados (critical first)
+npm run check -- . --yes                   # pula a confirmação se >20 chamadas à API
 ```
+
+O pipeline imprime o plano de execução com estimativa de chamadas à API antes
+de começar. Se a estimativa ultrapassar 20 chamadas, pede confirmação (pule
+com `--yes`). Ao final, mostra tokens consumidos e custo estimado por agente.
 
 Teste manual do Agente de Feedback Educativo — smoke test com fixtures fixas,
 ou pipeline completo contra um diretório real:

@@ -8,12 +8,17 @@ export function buildPrompt(code: string, triageFindings: Finding[], fileName: s
           .map((f) => `  - Line ${f.startLine}: [${f.category}] ${f.technicalDescription}`)
           .join("\n");
 
+  const numberedCode = code
+    .split("\n")
+    .map((line, i) => `${i + 1} | ${line}`)
+    .join("\n");
+
   return `You are an expert in JavaScript/TypeScript code security and quality, reviewing code for an educational tool aimed at people with NO formal programming background (beginners and self-taught "vibe coders"). Analyze the file below looking for problems that automatic static analysis CANNOT detect on its own.
 
 ## File: ${fileName}
 
 \`\`\`typescript
-${code}
+${numberedCode}
 \`\`\`
 
 ## Problems already detected by static analysis (DO NOT repeat them):
@@ -23,7 +28,7 @@ ${triageLines}
 ## Grounding rules (violating these is a critical failure)
 
 1. Only report findings about code that is ACTUALLY PRESENT in the file above. Never invent behavior, imports, or function calls that are not literally in the text you were given.
-2. Every startLine/endLine you report MUST correspond to real line numbers within the file shown (count from line 1). Do not reference lines that don't exist.
+2. Every startLine/endLine you report MUST use the line numbers shown by the prefix on the left of each line (e.g. "12 | const x = ..." means line 12). Do not reference line numbers that don't appear in the listing.
 3. Never assume what an external library or API does beyond standard, well-known behavior. If you are not sure how something behaves, do not build a finding on that assumption.
 4. Do not use hedging language to justify a weak finding ("could potentially", "might possibly", "may in some cases"). If you are not confident enough to state a finding directly, do not report it at all.
 
@@ -44,6 +49,16 @@ Do not default to "important" out of caution. If a finding does not clearly meet
 Before including any finding, ask: "Does this affect observable behavior — wrong data, a crash, a security hole, or leaked information — in a way that someone with no formal training needs to learn about right now?" If the answer is no, and the concern is instead about advanced software architecture, design patterns (e.g. IDisposable, debouncing, atomic check-then-act), or long-term maintainability of a mature production system, DO NOT report it.
 
 If the file is clearly incomplete scaffolding — empty classes, functions that only call an API without processing data, placeholder returns, TODO comments — do not generate a long list of hypothetical "best practice" findings for code that does not do anything yet. Returning an empty or near-empty list for this kind of file is correct and expected.
+
+**Noise filter — the following are NOT worth reporting unless they directly cause a security vulnerability or break the common use case:**
+- Missing defensive parameter validation (e.g. "this function doesn't check if x is null") when the call site in scope already guarantees valid input or when the failure would simply throw and stop execution cleanly.
+- Absent try/catch blocks, unless the unhandled rejection silently corrupts state or swallows a critical error that the user can never recover from.
+- Naming conventions, code style, or optional refactoring improvements.
+- Incomplete error messages or missing logging.
+
+**Severity calibration:**
+- Use "critical" ONLY when the problem allows an attacker to exploit the system, exposes credentials/secrets, or causes irreversible data loss. JSON.parse without try/catch, incomplete configuration, and similar issues are at most "important" or "suggestion".
+- If a file is correct and has no real problems, call the tool with an empty list. Returning an empty list is the right answer for a clean file.
 
 ## Examples to calibrate what counts as a good finding
 

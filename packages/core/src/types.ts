@@ -18,9 +18,7 @@ export interface Finding {
 
 export interface EducationalFeedback {
   findingId: string;
-  whatIsWrong: string;
-  whyItMatters: string;
-  realWorldConsequence: string;
+  flySpeech: string;
   socraticQuestion: string;
   suggestedFix: string;
 }
