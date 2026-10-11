@@ -21,7 +21,8 @@
       {
         "command": "flycheck.scanWorkspace",
         "title": "FlyCheck: Analisar Workspace",
-        "category": "FlyCheck"
+        "category": "FlyCheck",
+        "icon": "$(search)"
       }
     ],
     "viewsContainers": {
@@ -38,6 +39,15 @@
         {
           "id": "flycheck.findingsView",
           "name": "Achados da Análise"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "flycheck.scanWorkspace",
+          "when": "view == flycheck.findingsView",
+          "group": "navigation"
         }
       ]
     },
