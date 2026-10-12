@@ -20,7 +20,16 @@
     "commands": [
       {
         "command": "flycheck.scanWorkspace",
-        "title": "FlyCheck: Analisar Workspace",
+        "title": "FlyCheck: Analisar código",
+        "category": "FlyCheck",
+        "icon": {
+          "light": "media/fly-light.svg",
+          "dark": "media/fly-dark.svg"
+        }
+      },
+      {
+        "command": "flycheck.clearFindings",
+        "title": "FlyCheck: Limpar achados",
         "category": "FlyCheck"
       },
       {
@@ -42,7 +51,7 @@
       "flycheck-view-container": [
         {
           "id": "flycheck.findingsView",
-          "name": "Achados da Análise"
+          "name": "FlyCheck"
         }
       ]
     },
@@ -106,6 +115,31 @@
         "id": "flycheck.suggestion.badge",
         "description": "Badge color for files with suggestion FlyCheck findings.",
         "defaults": { "dark": "#4d9aff", "light": "#0066cc", "highContrast": "#4d9aff" }
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "flycheck.debug.loadSample",
+          "when": "flycheck.devMode"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "flycheck.findingsView",
+        "contents": "Analise o código gerado por IA e a mosca vai pousar onde encontrar problemas.\n[Analisar código](command:flycheck.scanWorkspace)\nAnalisa os arquivos JS/TS da pasta aberta. Chama a IA e pode gerar custo.\n\n**Desenvolvimento**\n[Carregar achados de exemplo (dev)](command:flycheck.debug.loadSample)\nCarrega achados fictícios no arquivo aberto. Não chama a IA.",
+        "when": "flycheck.emptyState && !flycheck.scanning"
+      },
+      {
+        "view": "flycheck.findingsView",
+        "contents": "Analisando o código... isso pode levar alguns segundos e usa a IA.\n\n**Desenvolvimento**\n[Carregar achados de exemplo (dev)](command:flycheck.debug.loadSample)\nCarrega achados fictícios no arquivo aberto. Não chama a IA.",
+        "when": "flycheck.scanning"
+      },
+      {
+        "view": "flycheck.findingsView",
+        "contents": "A mosca encontrou pontos de atenção no seu código. Veja as marcações no editor.\n[Analisar novamente](command:flycheck.scanWorkspace)\nRoda a análise de novo. Chama a IA e pode gerar custo.\n\n[Limpar achados](command:flycheck.clearFindings)\nRemove as marcações do editor e os números da árvore.\n\n**Desenvolvimento**\n[Carregar achados de exemplo (dev)](command:flycheck.debug.loadSample)\nCarrega achados fictícios no arquivo aberto. Não chama a IA.",
+        "when": "!flycheck.emptyState && !flycheck.scanning"
       }
     ],
     "configuration": {

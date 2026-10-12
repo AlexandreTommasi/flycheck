@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { mockOutputChannel, window, workspace, commands } from "../__mocks__/vscode";
 import { registerScanWorkspaceCommand } from "./scanWorkspace";
 import type { EducationalFeedback, Finding } from "@flycheck/core";
+import { findingsStore } from "../store/findingsStore";
 
 // Mock "fs" for readFileSync
 vi.mock("fs", async (importOriginal) => {
@@ -38,6 +39,7 @@ describe("registerScanWorkspaceCommand", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    findingsStore.clearAll();
     context = {
       subscriptions: [],
     } as unknown as vscode.ExtensionContext;
@@ -163,6 +165,58 @@ describe("registerScanWorkspaceCommand", () => {
     expect(window.showErrorMessage).toHaveBeenCalledWith(
       "FlyCheck: erro durante a análise — Falha na API da Anthropic"
     );
+  });
+
+  it("ignora segunda chamada enquanto análise já está em andamento", async () => {
+    workspace.workspaceFolders = [{ uri: { fsPath: "/workspace/app" } }];
+
+    let resolveFirst: (v: Finding[]) => void;
+    vi.mocked(scanWorkspace).mockImplementation(
+      () =>
+        new Promise<Finding[]>((resolve) => {
+          resolveFirst = resolve;
+        })
+    );
+    vi.mocked(analyzeProject).mockResolvedValue([]);
+    vi.mocked(generateFeedback).mockResolvedValue([]);
+    vi.mocked(fs.readFileSync).mockReturnValue("");
+
+    registerScanWorkspaceCommand(context);
+    const handler = vi
+      .mocked(commands.registerCommand)
+      .mock.calls.find(([name]) => name === "flycheck.scanWorkspace")![1] as () => Promise<void>;
+
+    const firstPromise = handler(); // inicia, isScanning = true
+    await handler(); // segunda chamada — deve mostrar aviso imediatamente
+
+    expect(window.showWarningMessage).toHaveBeenCalledWith(
+      "FlyCheck: a análise já está em andamento."
+    );
+    expect(scanWorkspace).toHaveBeenCalledTimes(1);
+
+    resolveFirst!([]);
+    await firstPromise;
+  });
+
+  it("libera flag isScanning após erro no pipeline", async () => {
+    workspace.workspaceFolders = [{ uri: { fsPath: "/workspace/app" } }];
+    vi.mocked(scanWorkspace).mockRejectedValueOnce(new Error("Falha no teste"));
+
+    registerScanWorkspaceCommand(context);
+    const handler = vi
+      .mocked(commands.registerCommand)
+      .mock.calls.find(([name]) => name === "flycheck.scanWorkspace")![1] as () => Promise<void>;
+
+    await handler(); // falha, finally libera isScanning
+
+    vi.mocked(scanWorkspace).mockResolvedValue([]);
+    vi.mocked(analyzeProject).mockResolvedValue([]);
+    vi.mocked(generateFeedback).mockResolvedValue([]);
+    vi.mocked(fs.readFileSync).mockReturnValue("");
+    await handler(); // deve executar normalmente
+
+    expect(scanWorkspace).toHaveBeenCalledTimes(2);
+    expect(window.showWarningMessage).not.toHaveBeenCalled();
   });
 
   it("trata arquivos ilegíveis avisando no canal de saída e pulando no feedback", async () => {

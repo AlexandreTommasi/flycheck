@@ -18,8 +18,8 @@ describe("extension lifecycle", () => {
       expect.anything()
     );
 
-    // Deve ter registrado 7 assinaturas (sidebar, diagnostics, decorator, fileDecoProv, onDidChangeTextDocument, scanWorkspace, debugLoadSample)
-    expect(context.subscriptions.length).toBe(7);
+    // store listener, sidebar, diagnostics, decorator, fileDecoProv, onDidChangeTextDocument, scanWorkspace, clearFindings, debugLoadSample
+    expect(context.subscriptions.length).toBe(9);
 
     // Todas as assinaturas devem possuir o método dispose
     for (const sub of context.subscriptions) {

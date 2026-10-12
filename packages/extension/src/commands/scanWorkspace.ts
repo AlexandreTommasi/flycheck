@@ -15,13 +15,22 @@ import { findingsStore } from "../store/findingsStore";
 
 export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext): vscode.Disposable {
   const outputChannel = vscode.window.createOutputChannel("FlyCheck");
+  let isScanning = false;
 
   return vscode.commands.registerCommand("flycheck.scanWorkspace", async () => {
-    const rootPath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    if (!rootPath) {
-      vscode.window.showErrorMessage("FlyCheck: nenhuma pasta de workspace aberta.");
+    if (isScanning) {
+      void vscode.window.showWarningMessage("FlyCheck: a análise já está em andamento.");
       return;
     }
+
+    const rootPath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!rootPath) {
+      void vscode.window.showErrorMessage("FlyCheck: nenhuma pasta de workspace aberta.");
+      return;
+    }
+
+    isScanning = true;
+    void vscode.commands.executeCommand("setContext", "flycheck.scanning", true);
 
     outputChannel.clear();
     outputChannel.show();
@@ -130,7 +139,7 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
         outputChannel.appendLine("─".repeat(60));
       }
 
-      vscode.window.showInformationMessage(
+      void vscode.window.showInformationMessage(
         `FlyCheck: análise concluída, ${allFindings.length} achado(s) encontrado(s).`
       );
     } catch (error) {
@@ -147,7 +156,10 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
             : undefined,
       });
       outputChannel.appendLine(`Erro durante a análise: ${message}`);
-      vscode.window.showErrorMessage(`FlyCheck: erro durante a análise — ${message}`);
+      void vscode.window.showErrorMessage(`FlyCheck: erro durante a análise — ${message}`);
+    } finally {
+      isScanning = false;
+      void vscode.commands.executeCommand("setContext", "flycheck.scanning", false);
     }
   });
 }

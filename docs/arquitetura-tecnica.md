@@ -230,19 +230,40 @@ limpeza automática ao editar.
 
 | Arquivo / Pasta                           | O que faz |
 | ----------------------------------------- | --------- |
-| `src/extension.ts`                        | **Entry point da extensão.** Função `activate` instancia todos os componentes, registra comandos e subscreve eventos do workspace. |
-| `src/store/findingsStore.ts`              | **Store centralizado de achados.** `FindingsStore` (singleton `findingsStore`) mantém `Map<uri, { findings, feedbacks }>`. API: `setResults`, `getForFile`, `getAllFiles`, `clearFile`, `clearAll`, `onDidChange`. Resolve caminhos relativos para URI absoluta via `resolveToUri` (normaliza separadores Windows). |
-| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Executa o pipeline completo (Triagem → Análise → Feedback) e chama `findingsStore.setResults` com o resultado. Imprime saída no `OutputChannel` "FlyCheck". |
-| `src/commands/debugLoadSample.ts`         | Registra o comando `flycheck.debug.loadSample` (`[dev]`). Carrega achados fictícios no store sem chamar a API, para testar mosca e badges durante o desenvolvimento. |
-| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — aplica ícone de mosca no gutter, fundo leve e borda à esquerda nos blocos com achados. Três tipos de decoração por severidade (ThemeColor). Reage a mudanças no store e nos editores visíveis. Exporta `toEditorRange` (converte 1-based → 0-based com clamp). |
+| `src/extension.ts`                        | **Entry point da extensão.** `activate` inicializa os context keys (`flycheck.devMode`, `flycheck.emptyState`, `flycheck.scanning`), instancia todos os componentes e registra os comandos. Mantém `flycheck.emptyState` sincronizado com o `findingsStore` via `onDidChange`. Limpa achados obsoletos via `onDidChangeTextDocument`. |
+| `src/store/findingsStore.ts`              | **Store centralizado de achados.** `FindingsStore` (singleton `findingsStore`) mantém `Map<uri, { findings, feedbacks }>`. API: `setResults(findings, feedbacks, workspaceRoot)`, `getForFile`, `getAllFiles`, `clearFile`, `clearAll`, `onDidChange` (dispara `vscode.Uri[]`). Resolve caminhos relativos para URI absoluta via `resolveToUri` (normaliza separadores Windows). |
+| `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Executa o pipeline completo (`scanWorkspace` → `analyzeProject` → `generateFeedback`). Guard `isScanning` bloqueia segundo clique. Ao final, chama `findingsStore.setResults(allFindings, feedbacks, rootPath)`. Gerencia `flycheck.scanning` via `setContext`. O `runId` é impresso no Output para cruzar com os logs. |
+| `src/commands/clearFindings.ts`           | Registra `flycheck.clearFindings`. Chama `findingsStore.clearAll()`, que dispara `onDidChange` e atualiza `flycheck.emptyState` automaticamente. |
+| `src/commands/debugLoadSample.ts`         | Registra `flycheck.debug.loadSample` (`[dev]`). Carrega 3 achados fictícios (critical, important, suggestion) com feedbacks no arquivo atualmente aberto. Não chama a API. Exige editor ativo. |
+| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — aplica ícone de mosca no gutter, fundo leve e borda à esquerda nos blocos com achados. Três tipos de decoração por severidade (ThemeColor de `contributes.colors`). Reage a mudanças no store e nos editores visíveis. Exporta `toEditorRange` (converte 1-based → 0-based com clamp). |
 | `src/decorations/flyFileDecoration.ts`    | `FlyFileDecorationProvider` — implementa `vscode.FileDecorationProvider`. Exibe badge com contagem (máx. "9+") e cor pela severidade máxima do arquivo na árvore do Explorer. Propaga para pastas pai via `propagate: true`. |
-| `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — scaffold para o painel "Problems". Será conectado ao store em sprint futura. |
-| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — scaffold para a sidebar. Retorna lista vazia; será conectado ao store em sprint futura. |
-| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — scaffold para o painel WebView de feedback educativo. |
-| `media/fly.svg`                           | Ícone SVG da mosca usado no gutter das decorações. Desenho próprio (16×16). |
-| `assets/icon.svg`                         | Ícone da extensão na activity bar. |
-| `.vscode/launch.json`                     | Configuração de desenvolvimento F5 (Extension Development Host). |
-| `package.json`                            | Manifesto VSCode. Comandos, view, configurações BYOK. |
+| `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Scaffold; será conectado ao store em sprint futura. |
+| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` `flycheck.findingsView`. Retorna lista vazia; será conectado ao store em sprint futura. |
+| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — scaffold para o painel WebView de feedback educativo. Singleton: só uma instância aberta por vez. |
+| `assets/icon.svg`                         | Ícone da extensão na barra de atividade (a mosca com `fill="currentColor"`). |
+| `media/fly-light.svg` / `fly-dark.svg`    | Ícones 16 px do botão `scanWorkspace` na view/title (#424242 / #C5C5C5). |
+| `.vscode/launch.json`                     | Configuração F5 para rodar a extensão em `ExtensionMode.Development`. |
+| `package.json`                            | Manifesto VSCode. Define 3 blocos de `viewsWelcome` (vazio, analisando, com achados — todos com seção dev embutida), `menus.commandPalette` (oculta `debug.loadSample` em produção), os três comandos, 12 tokens de cor (`contributes.colors`) e configuração BYOK. |
+
+### Estados da sidebar (`viewsWelcome`)
+
+O conteúdo da view muda de acordo com três context keys:
+
+| estado | `when` | conteúdo |
+|--------|--------|---------|
+| **Vazio** (inicial) | `flycheck.emptyState && !flycheck.scanning` | Texto de boas-vindas + botão "Analisar código" + seção dev |
+| **Analisando** | `flycheck.scanning` | Mensagem de progresso + seção dev |
+| **Com achados** | `!flycheck.emptyState && !flycheck.scanning` | Texto de resultado + botões "Analisar novamente" e "Limpar achados" + seção dev |
+
+A seção dev (botão "Carregar achados de exemplo") está embutida em cada bloco e aparece sempre que `flycheck.devMode` for `true` (atualmente sempre ativo).
+
+### Como adicionar um novo botão à sidebar
+
+1. Crie `src/commands/myCommand.ts` com `registerMyCommand(): vscode.Disposable`.
+2. Adicione o comando em `contributes.commands` no `package.json` (título e ícone opcionais).
+3. Adicione um bloco em `contributes.viewsWelcome` com o `when` adequado.
+4. Chame `registerMyCommand()` em `activate()` e faça `push` em `context.subscriptions`.
+5. Atualize `docs/arquitetura-tecnica.md` e o `README`.
 
 ---
 
