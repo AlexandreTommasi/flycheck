@@ -26,6 +26,16 @@
           "light": "media/fly-light.svg",
           "dark": "media/fly-dark.svg"
         }
+      },
+      {
+        "command": "flycheck.clearFindings",
+        "title": "FlyCheck: Limpar achados",
+        "category": "FlyCheck"
+      },
+      {
+        "command": "flycheck.debug.loadSample",
+        "title": "FlyCheck: Mostrar achados de exemplo [dev]",
+        "category": "FlyCheck"
       }
     ],
     "viewsContainers": {
@@ -49,11 +59,23 @@
       "view/title": [
         {
           "command": "flycheck.scanWorkspace",
-          "when": "view == flycheck.findingsView",
+          "when": "view == flycheck.findingsView && !flycheck.scanning",
           "group": "navigation"
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "flycheck.findingsView",
+        "contents": "Analise o código gerado por IA e a mosca vai pousar onde encontrar problemas.\n[Analisar código](command:flycheck.scanWorkspace)\nAnalisa os arquivos JS/TS da pasta aberta. Chama a IA e pode gerar custo.\n\n[Limpar achados](command:flycheck.clearFindings)\nRemove as marcações do editor e os números da árvore.",
+        "when": "flycheck.emptyState"
+      },
+      {
+        "view": "flycheck.findingsView",
+        "contents": "[Mostrar achados de exemplo [dev]](command:flycheck.debug.loadSample)\nCarrega achados fictícios no arquivo aberto. Não chama a IA.",
+        "when": "flycheck.devMode"
+      }
+    ],
     "configuration": {
       "title": "FlyCheck",
       "properties": {

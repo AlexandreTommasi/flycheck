@@ -34,12 +34,18 @@ Software, INATEL).
   Feedback envia só o bloco relevante (não o arquivo inteiro) com numeração
   de linha; `max_tokens` do Feedback reduzido a 1500; prompt caching no
   sistema de prompt do Feedback (~1150 tokens). 7 testes adicionais.
-  Total: **113 testes** passando.
+  Total core: **113 testes** passando. **27 testes** na extensão.
 - 🚧 **Integração mínima com o VSCode**: implementada, ainda não validada
   em execução. O comando `FlyCheck: Analisar Workspace` conecta o pipeline
   completo (Triagem + Análise Contextual + Feedback Educativo) e imprime
   os achados com feedback no painel Output ("FlyCheck"). Ainda sem
   interface visual (badges, mosca, webview) — só texto no console por enquanto.
+- 🚧 **Menu de ações da sidebar**: implementado. Tela vazia da view exibe botões
+  "Analisar código" e "Limpar achados" (controlados pelo context key
+  `flycheck.emptyState`). Em modo de desenvolvimento (F5), aparece também o
+  botão "Mostrar achados de exemplo [dev]" (não chama a API). O botão da
+  view/title fica oculto durante a análise (`flycheck.scanning`). `findingsStore`
+  sincroniza o pipeline com os indicadores visuais via `onDidChange`.
 - 🚧 **Extensão VSCode**: scaffold do restante (decorations, painel de
   diagnósticos, sidebar, webview) criado, mas ainda sem lógica conectada ao
   `@flycheck/core`.
@@ -93,7 +99,8 @@ packages/
 │   └── test-scenarios/     # fixtures manuais de validação (positivo/negativo)
 └── extension/              # extensão VSCode
     └── src/
-        ├── commands/       # comandos disparados pelo usuário
+        ├── commands/       # scanWorkspace, clearFindings, debug.loadSample
+        ├── store/          # findingsStore — singleton de estado dos achados
         ├── decorations/    # a mosca pousando nos blocos de código
         ├── diagnostics/    # integração com o painel Problems
         ├── sidebar/        # painel lateral com a lista de achados

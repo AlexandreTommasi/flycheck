@@ -229,15 +229,28 @@ lógica conectada ao `@flycheck/core`.
 
 | Arquivo / Pasta                           | O que faz |
 | ----------------------------------------- | --------- |
-| `src/extension.ts`                        | **Entry point da extensão.** Função `activate` chamada pelo VSCode ao ativar a extensão. Instancia `FindingsTreeProvider`, `FindingsDiagnostics` e `FlyDecorator` e registra o comando `flycheck.scanWorkspace`. |
-| `src/commands/scanWorkspace.ts`           | Registra o comando `flycheck.scanWorkspace`. Conecta o pipeline completo do `@flycheck/core`: `scanWorkspace` (Triagem) → `analyzeProject` (Análise Contextual) → `generateFeedback` (Feedback Educativo). Imprime achados com feedback completo no `OutputChannel` "FlyCheck". Arquivos ilegíveis são excluídos do feedback com aviso. Cria o `RunLogger` da execução (o `runId` é impresso no Output para cruzar com os logs depois) e registra um `api-exception` se a análise abortar. Implementado, mas ainda não validado em execução real no VSCode. |
-| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — gerencia as decorações visuais no editor. Responsável por renderizar a mosca e o destaque de linha nos trechos com achados. Usa `vscode.TextEditorDecorationType` com destaque na linha inteira e indicador na régua lateral direita. |
-| `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Gera os sublinhados ondulados nos arquivos, os badges com contagem de erros no Explorer e as entradas no painel de problemas. |
-| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` da sidebar. Implementa `vscode.TreeDataProvider`. Hoje retorna lista vazia; quando conectado ao core, exibirá achados agrupados por arquivo. |
-| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — painel WebView para exibir a explicação didática do Agente de Feedback Educativo. Singleton: só uma instância aberta por vez. Quando conectado, exibirá a fala da mosca com o problema, por que importa e a pergunta socrática. |
-| `assets/icon.svg`                         | Ícone da extensão (a mosca). |
-| `.vscode/launch.json`                     | Configuração para rodar a extensão em modo de desenvolvimento (F5 no VSCode). |
-| `package.json`                            | Manifesto da extensão VSCode. Define ponto de ativação, contribuições (comandos, view), dependências. |
+| `src/extension.ts`                        | **Entry point da extensão.** `activate` instancia `FindingsTreeProvider`, `FindingsDiagnostics`, `FlyDecorator` e registra três comandos: `scanWorkspace`, `clearFindings` e (apenas em `ExtensionMode.Development`) `debug.loadSample`. Define os context keys `flycheck.devMode`, `flycheck.emptyState` e mantém `flycheck.emptyState` sincronizado com o `findingsStore` via `onDidChange`. |
+| `src/store/findingsStore.ts`              | **Singleton de estado.** `FindingsStore` — armazena a lista de `Finding[]` mais recente do pipeline e dispara `onDidChange` (evento VSCode) sempre que os achados mudam. Métodos: `setResults`, `clearAll`, `getResults`. Ponto de sincronização entre o pipeline (`scanWorkspace`) e os consumidores visuais (indicadores, sidebar). |
+| `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Conecta o pipeline completo do `@flycheck/core`: `scanWorkspace` → `analyzeProject` → `generateFeedback`. Guard `isScanning` bloqueia segundo clique durante execução e exibe aviso. Ao final, chama `findingsStore.setResults(allFindings)`. Gerencia o context key `flycheck.scanning` (via `setContext`) para esconder o botão da view/title durante a análise. O `runId` é impresso no Output para cruzar com os logs depois. |
+| `src/commands/clearFindings.ts`           | Registra `flycheck.clearFindings`. Chama `findingsStore.clearAll()`, o que dispara `onDidChange` e atualiza `flycheck.emptyState` automaticamente. |
+| `src/commands/debugLoadSample.ts`         | Registra `flycheck.debug.loadSample` (ativo só em `ExtensionMode.Development`). Carrega dois achados fictícios no arquivo atualmente aberto no editor via `findingsStore.setResults`. Não chama a API. Exige editor ativo; mostra aviso se nenhum estiver aberto. |
+| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — gerencia as decorações visuais no editor. Usa `vscode.TextEditorDecorationType` com destaque na linha inteira e indicador na régua lateral direita. |
+| `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Gera sublinhados ondulados, badges no Explorer e entradas no painel de problemas. |
+| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` `flycheck.findingsView`. Retorna lista vazia; quando conectado ao `findingsStore`, exibirá achados agrupados por arquivo. |
+| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — painel WebView para exibir a explicação didática do Feedback Educativo. Singleton: só uma instância aberta por vez. |
+| `assets/icon.svg`                         | Ícone da extensão na barra de atividade (a mosca com `fill="currentColor"`). |
+| `media/fly-light.svg` / `fly-dark.svg`    | Ícones 16 px do botão `scanWorkspace` na view/title (#424242 / #C5C5C5). |
+| `.vscode/launch.json`                     | Configuração F5 para rodar a extensão em `ExtensionMode.Development`. |
+| `package.json`                            | Manifesto VSCode. Define `viewsWelcome` (botões de análise e limpeza na tela vazia, controlados por `flycheck.emptyState` e `flycheck.devMode`), menus `view/title` (botão mosca, oculto por `flycheck.scanning`), os três comandos e configuração BYOK. |
+
+### Como adicionar um novo botão à sidebar
+
+1. Crie `src/commands/myCommand.ts` com `registerMyCommand(): vscode.Disposable`.
+2. Adicione o comando em `contributes.commands` no `package.json` (título e ícone opcionais).
+3. Para um botão na barra de título da view: adicione entrada em `contributes.menus.view/title` com `when` e `group`.
+   Para um botão na tela vazia: adicione um bloco em `contributes.viewsWelcome` com `when`.
+4. Chame `registerMyCommand()` em `activate()` e faça `push` em `context.subscriptions`.
+5. Atualize `docs/arquitetura-tecnica.md` e o `README`.
 
 ---
 
