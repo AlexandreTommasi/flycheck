@@ -20,9 +20,12 @@
     "commands": [
       {
         "command": "flycheck.scanWorkspace",
-        "title": "FlyCheck: Analisar Workspace",
+        "title": "FlyCheck: Analisar código",
         "category": "FlyCheck",
-        "icon": "$(search)"
+        "icon": {
+          "light": "media/fly-light.svg",
+          "dark": "media/fly-dark.svg"
+        }
       }
     ],
     "viewsContainers": {
