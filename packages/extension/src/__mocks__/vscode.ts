@@ -75,9 +75,16 @@ export const mockDecorationType = {
   dispose: vi.fn(),
 };
 
+export enum ExtensionMode {
+  Production = 1,
+  Development = 2,
+  Test = 3,
+}
+
 export const window = {
   createOutputChannel: vi.fn(() => mockOutputChannel),
   showInformationMessage: vi.fn(),
+  showWarningMessage: vi.fn(),
   showErrorMessage: vi.fn(),
   registerTreeDataProvider: vi.fn((_viewId: string, _provider: unknown) => ({
     dispose: vi.fn(),
