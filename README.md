@@ -40,11 +40,12 @@ Software, INATEL).
   completo (Triagem + Análise Contextual + Feedback Educativo) e imprime
   os achados com feedback no painel Output ("FlyCheck"). Ainda sem
   interface visual (badges, mosca, webview) — só texto no console por enquanto.
-- 🚧 **Menu de ações da sidebar**: implementado. Tela vazia da view exibe botões
-  "Analisar código" e "Limpar achados" (controlados pelo context key
-  `flycheck.emptyState`). Em modo de desenvolvimento (F5), aparece também o
-  botão "Mostrar achados de exemplo [dev]" (não chama a API). O botão da
-  view/title fica oculto durante a análise (`flycheck.scanning`). `findingsStore`
+- 🚧 **Menu de ações da sidebar**: implementado. A view tem quatro estados
+  controlados por context keys: **vazio** (`flycheck.emptyState`) exibe
+  "Analisar código"; **analisando** (`flycheck.scanning`) exibe mensagem de
+  progresso sem botões; **com achados** exibe "Analisar novamente" e
+  "Limpar achados"; **dev** (`flycheck.devMode`, superposto) exibe
+  "Mostrar achados de exemplo [dev]" (não chama a API). `findingsStore`
   sincroniza o pipeline com os indicadores visuais via `onDidChange`.
 - 🚧 **Extensão VSCode**: scaffold do restante (decorations, painel de
   diagnósticos, sidebar, webview) criado, mas ainda sem lógica conectada ao

@@ -241,14 +241,26 @@ lógica conectada ao `@flycheck/core`.
 | `assets/icon.svg`                         | Ícone da extensão na barra de atividade (a mosca com `fill="currentColor"`). |
 | `media/fly-light.svg` / `fly-dark.svg`    | Ícones 16 px do botão `scanWorkspace` na view/title (#424242 / #C5C5C5). |
 | `.vscode/launch.json`                     | Configuração F5 para rodar a extensão em `ExtensionMode.Development`. |
-| `package.json`                            | Manifesto VSCode. Define `viewsWelcome` (botões de análise e limpeza na tela vazia, controlados por `flycheck.emptyState` e `flycheck.devMode`), menus `view/title` (botão mosca, oculto por `flycheck.scanning`), os três comandos e configuração BYOK. |
+| `package.json`                            | Manifesto VSCode. Define quatro blocos de `viewsWelcome` (vazio, analisando, com achados, dev — ver tabela de estados abaixo), `menus.commandPalette` (oculta `debug.loadSample` em produção), os três comandos e configuração BYOK. |
+
+### Estados da sidebar (`viewsWelcome`)
+
+O conteúdo da view muda de acordo com três context keys, produzindo quatro estados:
+
+| estado | `when` | conteúdo |
+|--------|--------|---------|
+| **Vazio** (inicial) | `flycheck.emptyState && !flycheck.scanning` | Texto de boas-vindas + botão "Analisar código" |
+| **Analisando** | `flycheck.scanning` | Mensagem de progresso, sem botões |
+| **Com achados** | `!flycheck.emptyState && !flycheck.scanning` | Texto de resultado + botões "Analisar novamente" e "Limpar achados" |
+| **Dev** (superposto) | `flycheck.devMode` | Título "**Desenvolvimento**" + botão "Mostrar achados de exemplo [dev]" |
+
+O bloco dev é sempre exibido em Development mode, em cima de qualquer outro estado.
 
 ### Como adicionar um novo botão à sidebar
 
 1. Crie `src/commands/myCommand.ts` com `registerMyCommand(): vscode.Disposable`.
 2. Adicione o comando em `contributes.commands` no `package.json` (título e ícone opcionais).
-3. Para um botão na barra de título da view: adicione entrada em `contributes.menus.view/title` com `when` e `group`.
-   Para um botão na tela vazia: adicione um bloco em `contributes.viewsWelcome` com `when`.
+3. Adicione um bloco em `contributes.viewsWelcome` com o `when` adequado.
 4. Chame `registerMyCommand()` em `activate()` e faça `push` em `context.subscriptions`.
 5. Atualize `docs/arquitetura-tecnica.md` e o `README`.
 
