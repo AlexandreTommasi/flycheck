@@ -34,7 +34,7 @@ Software, INATEL).
   Feedback envia só o bloco relevante (não o arquivo inteiro) com numeração
   de linha; `max_tokens` do Feedback reduzido a 1500; prompt caching no
   sistema de prompt do Feedback (~1150 tokens). 7 testes adicionais.
-  Total core: **113 testes** passando. **27 testes** na extensão.
+  Total core: **150 testes** passando (11 arquivos). **51 testes** na extensão (9 arquivos).
 - 🚧 **Integração mínima com o VSCode**: implementada, ainda não validada
   em execução. O comando `FlyCheck: Analisar Workspace` conecta o pipeline
   completo (Triagem + Análise Contextual + Feedback Educativo) e imprime

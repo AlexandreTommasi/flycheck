@@ -62,7 +62,9 @@ Exemplos de suggestedFix correto:
   \`const div = document.createElement("div"); div.className = "msg"; div.textContent = mensagemUsuario; container.appendChild(div);\`
 - dangerous-eval (expressão matemática): \`import { evaluate } from "mathjs"; const resultado = evaluate(expressao);\`
 
-Escreva tudo em português brasileiro. Nunca use entidades HTML (&lt;, &amp;, &gt; etc.) — escreva os caracteres diretamente. Use apenas caracteres do alfabeto latino (português) — sem caracteres cirílicos, gregos ou de outros alfabetos.`;
+Escreva tudo em português brasileiro. Nunca use entidades HTML (&lt;, &amp;, &gt; etc.) — escreva os caracteres diretamente. Use apenas caracteres do alfabeto latino (português) — sem caracteres cirílicos, gregos ou de outros alfabetos.
+
+Não cite números de linha no flySpeech, na pergunta nem na correção; o editor já mostra a posição.`;
 
 /** Dynamic user content — finding-specific, NOT cached. */
 export function buildFeedbackUserContent(

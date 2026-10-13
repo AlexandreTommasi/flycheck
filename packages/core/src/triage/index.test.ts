@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
-import { join } from "path";
+import { join, resolve } from "path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { detectDangerousPatterns } from "./dangerousPatterns";
 import { detectSecrets, getEngine } from "./secrets";
@@ -58,6 +58,16 @@ describe("dangerous-eval", () => {
   it("does not detect new Function() with all literal arguments", () => {
     const file = writeFile("newfn_safe.ts", `new Function("a", "b", "return a + b");`);
     const findings = detectDangerousPatterns(file);
+    expect(findings.filter((f) => f.category === "dangerous-eval")).toHaveLength(0);
+  });
+
+  // Regression: switch-based arithmetic with new Error(template) must not be flagged.
+  // If NewExpression were broadened beyond "Function", new Error() at line 25 of the
+  // fixture would trigger; without ThrowStatement/SwitchStatement in expandToBlock
+  // visitors the enclosing FunctionDeclaration (line 12) would be reported instead.
+  it("does not flag switch-based arithmetic in dangerous-eval.negative.js fixture", () => {
+    const fixture = resolve(__dirname, "../../test-scenarios/dangerous-eval.negative.js");
+    const findings = detectDangerousPatterns(fixture);
     expect(findings.filter((f) => f.category === "dangerous-eval")).toHaveLength(0);
   });
 });

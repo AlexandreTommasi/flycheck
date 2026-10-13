@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Finding } from "../types";
-import { buildFeedbackPrompt, buildFeedbackUserContent, extractCodeContext } from "./prompt";
+import {
+  FEEDBACK_SYSTEM_PROMPT,
+  buildFeedbackPrompt,
+  buildFeedbackUserContent,
+  extractCodeContext,
+} from "./prompt";
 
 function makeLines(n: number): string {
   return Array.from({ length: n }, (_, i) => `const line${i + 1} = ${i + 1};`).join("\n");
@@ -122,5 +127,13 @@ describe("buildFeedbackPrompt — combined prompt", () => {
     expect(prompt).toContain("50 | ");
     // Static instruction present
     expect(prompt).toContain("provide_feedback");
+  });
+});
+
+// ── FEEDBACK_SYSTEM_PROMPT — static constraints ─────────────────────────────
+
+describe("FEEDBACK_SYSTEM_PROMPT — static constraints", () => {
+  it("instructs the model not to cite line numbers", () => {
+    expect(FEEDBACK_SYSTEM_PROMPT).toContain("Não cite números de linha");
   });
 });
