@@ -7,6 +7,7 @@ describe("extension lifecycle", () => {
   it("activate registra os componentes e comandos em context.subscriptions", () => {
     const context = {
       subscriptions: [],
+      extensionUri: vscode.Uri.file("/ext"),
     } as unknown as vscode.ExtensionContext;
 
     activate(context);
@@ -17,8 +18,8 @@ describe("extension lifecycle", () => {
       expect.anything()
     );
 
-    // store listener, sidebar, diagnostics, decorator, scanWorkspace, clearFindings, debugLoadSample
-    expect(context.subscriptions.length).toBe(7);
+    // store listener, sidebar, diagnostics, decorator, fileDecoProv, onDidChangeTextDocument, scanWorkspace, clearFindings, debugLoadSample
+    expect(context.subscriptions.length).toBe(9);
 
     // Todas as assinaturas devem possuir o método dispose
     for (const sub of context.subscriptions) {

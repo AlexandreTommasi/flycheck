@@ -18,17 +18,17 @@ describe("registerDebugLoadSampleCommand", () => {
     );
   });
 
-  it("sem editor ativo, mostra aviso e não altera o store", () => {
+  it("sem editor ativo, mostra erro e não altera o store", () => {
     (window as { activeTextEditor: unknown }).activeTextEditor = undefined;
     registerDebugLoadSampleCommand();
     const handler = vi
       .mocked(commands.registerCommand)
       .mock.calls.find(([name]) => name === "flycheck.debug.loadSample")![1] as () => void;
     handler();
-    expect(window.showWarningMessage).toHaveBeenCalledWith(
-      "FlyCheck [dev]: abra um arquivo JS/TS primeiro."
+    expect(window.showErrorMessage).toHaveBeenCalledWith(
+      "[dev] FlyCheck: abra um arquivo no editor antes de carregar os achados de exemplo."
     );
-    expect(findingsStore.getResults()).toEqual([]);
+    expect(findingsStore.getAllFiles()).toHaveLength(0);
   });
 
   it("com editor ativo, carrega achados de exemplo no arquivo aberto", () => {
@@ -40,11 +40,9 @@ describe("registerDebugLoadSampleCommand", () => {
       .mocked(commands.registerCommand)
       .mock.calls.find(([name]) => name === "flycheck.debug.loadSample")![1] as () => void;
     handler();
-    const results = findingsStore.getResults();
-    expect(results.length).toBeGreaterThan(0);
-    expect(results.every((f) => f.file === "/project/main.ts")).toBe(true);
+    expect(findingsStore.getAllFiles()).toHaveLength(1);
     expect(window.showInformationMessage).toHaveBeenCalledWith(
-      "FlyCheck [dev]: achados de exemplo carregados."
+      expect.stringContaining("[dev] FlyCheck: mosca ativada em main.ts")
     );
   });
 });

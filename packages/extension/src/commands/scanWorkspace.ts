@@ -92,8 +92,8 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
         findings: allFindings,
       });
 
-      // Publish results to the store so visual indicators and the sidebar update.
-      findingsStore.setResults(allFindings);
+      // Publish results to the store so decorations and badges update automatically.
+      findingsStore.setResults(allFindings, feedbacks, rootPath);
 
       // Build a lookup from findingId → feedback for the print loop below.
       const feedbackById = new Map<string, EducationalFeedback>(

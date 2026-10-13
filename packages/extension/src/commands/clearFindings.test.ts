@@ -21,7 +21,7 @@ describe("registerClearFindingsCommand", () => {
   it("chama findingsStore.clearAll ao ser executado", () => {
     const fakeFinding: Finding = {
       id: "x1",
-      file: "/app/x.ts",
+      file: "app/x.ts",
       startLine: 1,
       endLine: 2,
       severity: "critical",
@@ -29,8 +29,8 @@ describe("registerClearFindingsCommand", () => {
       origin: "triage",
       technicalDescription: "test",
     };
-    findingsStore.setResults([fakeFinding]);
-    expect(findingsStore.getResults()).toHaveLength(1);
+    findingsStore.setResults([fakeFinding], [], "/project");
+    expect(findingsStore.getAllFiles()).toHaveLength(1);
 
     registerClearFindingsCommand();
     const handler = vi
@@ -38,6 +38,6 @@ describe("registerClearFindingsCommand", () => {
       .mock.calls.find(([name]) => name === "flycheck.clearFindings")![1] as () => void;
     handler();
 
-    expect(findingsStore.getResults()).toEqual([]);
+    expect(findingsStore.getAllFiles()).toHaveLength(0);
   });
 });

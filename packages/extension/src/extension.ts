@@ -3,6 +3,7 @@ import { registerScanWorkspaceCommand } from "./commands/scanWorkspace";
 import { registerClearFindingsCommand } from "./commands/clearFindings";
 import { registerDebugLoadSampleCommand } from "./commands/debugLoadSample";
 import { FlyDecorator } from "./decorations/flyDecorator";
+import { FlyFileDecorationProvider } from "./decorations/flyFileDecoration";
 import { FindingsDiagnostics } from "./diagnostics/findingsDiagnostics";
 import { FindingsTreeProvider } from "./sidebar/findingsTreeProvider";
 import { findingsStore } from "./store/findingsStore";
@@ -22,11 +23,11 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // Keep flycheck.emptyState in sync with the store so viewsWelcome hides after analysis.
   context.subscriptions.push(
-    findingsStore.onDidChange((findings) => {
+    findingsStore.onDidChange((_uris) => {
       void vscode.commands.executeCommand(
         "setContext",
         "flycheck.emptyState",
-        findings.length === 0
+        findingsStore.getAllFiles().length === 0
       );
     })
   );
@@ -42,13 +43,35 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push({ dispose: () => diagnostics.dispose() });
 
   // 3. Editor decorations (fly block markers)
-  const decorator = new FlyDecorator();
-  context.subscriptions.push({ dispose: () => decorator.dispose() });
+  const decorator = new FlyDecorator(context.extensionUri);
+  context.subscriptions.push({
+    dispose: () => decorator.dispose(),
+  });
 
-  // 4. Commands
+  // 4. File badges in Explorer (FileDecorationProvider)
+  const fileDecoProv = new FlyFileDecorationProvider();
+  context.subscriptions.push(vscode.window.registerFileDecorationProvider(fileDecoProv));
+
+  // 5. Clear stale findings when the user edits a file
+  //    (line numbers become outdated on any modification)
+  let staleWarningShown = false;
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeTextDocument((event) => {
+      if (event.contentChanges.length === 0) return;
+      findingsStore.clearFile(event.document.uri);
+      if (!staleWarningShown) {
+        staleWarningShown = true;
+        vscode.window.setStatusBarMessage(
+          "$(warning) FlyCheck: arquivo alterado, rode a análise novamente",
+          5000
+        );
+      }
+    })
+  );
+
+  // 6. Commands
   context.subscriptions.push(registerScanWorkspaceCommand(context));
   context.subscriptions.push(registerClearFindingsCommand());
-
   context.subscriptions.push(registerDebugLoadSampleCommand());
 }
 

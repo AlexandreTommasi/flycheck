@@ -224,37 +224,38 @@ Nomenclatura: `<categoria>.<tipo>.js`
 
 ## `packages/extension` — Extensão VSCode
 
-Scaffold inicial. Registra os pontos de extensão do VSCode, mas ainda sem
-lógica conectada ao `@flycheck/core`.
+Integra o pipeline do `@flycheck/core` ao editor VSCode: store centralizado de
+achados, decorações visuais (mosca no bloco), badges na árvore de arquivos e
+limpeza automática ao editar.
 
 | Arquivo / Pasta                           | O que faz |
 | ----------------------------------------- | --------- |
-| `src/extension.ts`                        | **Entry point da extensão.** `activate` instancia `FindingsTreeProvider`, `FindingsDiagnostics`, `FlyDecorator` e registra três comandos: `scanWorkspace`, `clearFindings` e (apenas em `ExtensionMode.Development`) `debug.loadSample`. Define os context keys `flycheck.devMode`, `flycheck.emptyState` e mantém `flycheck.emptyState` sincronizado com o `findingsStore` via `onDidChange`. |
-| `src/store/findingsStore.ts`              | **Singleton de estado.** `FindingsStore` — armazena a lista de `Finding[]` mais recente do pipeline e dispara `onDidChange` (evento VSCode) sempre que os achados mudam. Métodos: `setResults`, `clearAll`, `getResults`. Ponto de sincronização entre o pipeline (`scanWorkspace`) e os consumidores visuais (indicadores, sidebar). |
-| `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Conecta o pipeline completo do `@flycheck/core`: `scanWorkspace` → `analyzeProject` → `generateFeedback`. Guard `isScanning` bloqueia segundo clique durante execução e exibe aviso. Ao final, chama `findingsStore.setResults(allFindings)`. Gerencia o context key `flycheck.scanning` (via `setContext`) para esconder o botão da view/title durante a análise. O `runId` é impresso no Output para cruzar com os logs depois. |
-| `src/commands/clearFindings.ts`           | Registra `flycheck.clearFindings`. Chama `findingsStore.clearAll()`, o que dispara `onDidChange` e atualiza `flycheck.emptyState` automaticamente. |
-| `src/commands/debugLoadSample.ts`         | Registra `flycheck.debug.loadSample` (ativo só em `ExtensionMode.Development`). Carrega dois achados fictícios no arquivo atualmente aberto no editor via `findingsStore.setResults`. Não chama a API. Exige editor ativo; mostra aviso se nenhum estiver aberto. |
-| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — gerencia as decorações visuais no editor. Usa `vscode.TextEditorDecorationType` com destaque na linha inteira e indicador na régua lateral direita. |
-| `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Gera sublinhados ondulados, badges no Explorer e entradas no painel de problemas. |
-| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` `flycheck.findingsView`. Retorna lista vazia; quando conectado ao `findingsStore`, exibirá achados agrupados por arquivo. |
-| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — painel WebView para exibir a explicação didática do Feedback Educativo. Singleton: só uma instância aberta por vez. |
+| `src/extension.ts`                        | **Entry point da extensão.** `activate` inicializa os context keys (`flycheck.devMode`, `flycheck.emptyState`, `flycheck.scanning`), instancia todos os componentes e registra os comandos. Mantém `flycheck.emptyState` sincronizado com o `findingsStore` via `onDidChange`. Limpa achados obsoletos via `onDidChangeTextDocument`. |
+| `src/store/findingsStore.ts`              | **Store centralizado de achados.** `FindingsStore` (singleton `findingsStore`) mantém `Map<uri, { findings, feedbacks }>`. API: `setResults(findings, feedbacks, workspaceRoot)`, `getForFile`, `getAllFiles`, `clearFile`, `clearAll`, `onDidChange` (dispara `vscode.Uri[]`). Resolve caminhos relativos para URI absoluta via `resolveToUri` (normaliza separadores Windows). |
+| `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Executa o pipeline completo (`scanWorkspace` → `analyzeProject` → `generateFeedback`). Guard `isScanning` bloqueia segundo clique. Ao final, chama `findingsStore.setResults(allFindings, feedbacks, rootPath)`. Gerencia `flycheck.scanning` via `setContext`. O `runId` é impresso no Output para cruzar com os logs. |
+| `src/commands/clearFindings.ts`           | Registra `flycheck.clearFindings`. Chama `findingsStore.clearAll()`, que dispara `onDidChange` e atualiza `flycheck.emptyState` automaticamente. |
+| `src/commands/debugLoadSample.ts`         | Registra `flycheck.debug.loadSample` (`[dev]`). Carrega 3 achados fictícios (critical, important, suggestion) com feedbacks no arquivo atualmente aberto. Não chama a API. Exige editor ativo. |
+| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — 7 tipos de decoração: 3 blocos de fundo (uma por severidade), ícone no gutter (1 tipo) e 3 balões de fala (uma por severidade). O balão usa `after` pseudo-elemento com fundo sólido, texto contrastante e cantos arredondados via `textDecoration` (não é API oficial — isolado na constante `BUBBLE_CSS`). Texto gerado por `buildBalloonText` (primeira frase da flySpeech truncada em 90 caracteres, ou categoria·severidade em português como fallback). Exporta `toEditorRange` e `buildBalloonText`. |
+| `src/decorations/flyFileDecoration.ts`    | `FlyFileDecorationProvider` — implementa `vscode.FileDecorationProvider`. Exibe badge com contagem (máx. "9+") e cor pela severidade máxima do arquivo na árvore do Explorer. Propaga para pastas pai via `propagate: true`. |
+| `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Scaffold; será conectado ao store em sprint futura. |
+| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` `flycheck.findingsView`. Retorna lista vazia; será conectado ao store em sprint futura. |
+| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — scaffold para o painel WebView de feedback educativo. Singleton: só uma instância aberta por vez. |
 | `assets/icon.svg`                         | Ícone da extensão na barra de atividade (a mosca com `fill="currentColor"`). |
 | `media/fly-light.svg` / `fly-dark.svg`    | Ícones 16 px do botão `scanWorkspace` na view/title (#424242 / #C5C5C5). |
 | `.vscode/launch.json`                     | Configuração F5 para rodar a extensão em `ExtensionMode.Development`. |
-| `package.json`                            | Manifesto VSCode. Define quatro blocos de `viewsWelcome` (vazio, analisando, com achados, dev — ver tabela de estados abaixo), `menus.commandPalette` (oculta `debug.loadSample` em produção), os três comandos e configuração BYOK. |
+| `package.json`                            | Manifesto VSCode. Define 3 blocos de `viewsWelcome`, `menus.commandPalette`, os três comandos, 18 tokens de cor (`contributes.colors` — 12 para blocos/badges/ruler e 6 para balões de fala: `*.bubble.background` e `*.bubble.foreground` por severidade, sobrescrevíveis no `settings.json`) e configuração BYOK. |
 
 ### Estados da sidebar (`viewsWelcome`)
 
-O conteúdo da view muda de acordo com três context keys, produzindo quatro estados:
+O conteúdo da view muda de acordo com três context keys:
 
 | estado | `when` | conteúdo |
 |--------|--------|---------|
-| **Vazio** (inicial) | `flycheck.emptyState && !flycheck.scanning` | Texto de boas-vindas + botão "Analisar código" |
-| **Analisando** | `flycheck.scanning` | Mensagem de progresso, sem botões |
-| **Com achados** | `!flycheck.emptyState && !flycheck.scanning` | Texto de resultado + botões "Analisar novamente" e "Limpar achados" |
-| **Dev** (superposto) | `flycheck.devMode` | Título "**Desenvolvimento**" + botão "Mostrar achados de exemplo [dev]" |
+| **Vazio** (inicial) | `flycheck.emptyState && !flycheck.scanning` | Texto de boas-vindas + botão "Analisar código" + seção dev |
+| **Analisando** | `flycheck.scanning` | Mensagem de progresso + seção dev |
+| **Com achados** | `!flycheck.emptyState && !flycheck.scanning` | Texto de resultado + botões "Analisar novamente" e "Limpar achados" + seção dev |
 
-O bloco dev é sempre exibido em Development mode, em cima de qualquer outro estado.
+A seção dev (botão "Carregar achados de exemplo") está embutida em cada bloco e aparece sempre que `flycheck.devMode` for `true` (atualmente sempre ativo).
 
 ### Como adicionar um novo botão à sidebar
 
@@ -309,17 +310,25 @@ em paralelo a tudo isso, a camada de log:
         ├── onError (= reportError)  ──► logs/errors.jsonl  (1 linha por anomalia)
         └── finish(stats)            ──► logs/runs.jsonl    (1 linha por execução)
 
-allFindings → extension:
-  ├── FindingsDiagnostics.set(findings)   → painel Problems + sublinhados
-  ├── FlyDecorator.decorate(findings)     → mosca na linha do código
-  ├── FindingsTreeProvider.refresh()      → sidebar com lista
-  └── FeedbackPanel.show(finding)         → explicação didática (webview)
+allFindings + feedbacks → findingsStore.setResults(findings, feedbacks, rootPath)
+                   │
+                   ▼ onDidChange (evento)
+  ├── FlyDecorator          → ícone de mosca + fundo colorido nos blocos do editor
+  ├── FlyFileDecorationProvider → badge de contagem na árvore de arquivos do Explorer
+  └── (futuramente)
+       ├── FindingsDiagnostics → painel Problems + sublinhados ondulados
+       ├── FindingsTreeProvider → sidebar com lista hierárquica
+       └── FeedbackPanel       → explicação didática (webview)
+
+Edição de arquivo → onDidChangeTextDocument → findingsStore.clearFile(uri)
+                                              → mosca e badge somem imediatamente
 ```
 
-> **Nota:** o pipeline completo (Triagem → Análise Contextual → Feedback Educativo)
-> está implementado em `scanWorkspace.ts` e validado via `npm run check` contra
-> projetos reais. Ainda não foi validado rodando de fato dentro do VSCode via F5
-> — fazer isso antes de considerar a integração completa.
+> **Nota:** o pipeline completo está implementado. Os indicadores visuais
+> (mosca, badge) foram implementados na Sprint 3 (`feature/indicadores-visuais`).
+> A extensão ainda não foi validada rodando de fato no VSCode via F5 com
+> ANTHROPIC_API_KEY — usar `flycheck.debug.loadSample` para testar a UI sem
+> custo de API.
 
 ---
 

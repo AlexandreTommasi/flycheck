@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <!-- Body -->
+  <ellipse cx="8" cy="10.5" rx="2" ry="2.8" fill="#444"/>
+  <!-- Head -->
+  <circle cx="8" cy="7" r="1.8" fill="#444"/>
+  <!-- Compound eyes -->
+  <circle cx="6.8" cy="6.5" r="0.9" fill="#4fc"/>
+  <circle cx="9.2" cy="6.5" r="0.9" fill="#4fc"/>
+  <!-- Left wing -->
+  <ellipse cx="3.5" cy="8.5" rx="3" ry="1.1" fill="rgba(160,160,255,0.65)" transform="rotate(-20 3.5 8.5)"/>
+  <!-- Right wing -->
+  <ellipse cx="12.5" cy="8.5" rx="3" ry="1.1" fill="rgba(160,160,255,0.65)" transform="rotate(20 12.5 8.5)"/>
+  <!-- Legs left -->
+  <line x1="6.2" y1="11" x2="3.5" y2="13" stroke="#444" stroke-width="0.8"/>
+  <line x1="6.2" y1="12.5" x2="3" y2="14.5" stroke="#444" stroke-width="0.8"/>
+  <!-- Legs right -->
+  <line x1="9.8" y1="11" x2="12.5" y2="13" stroke="#444" stroke-width="0.8"/>
+  <line x1="9.8" y1="12.5" x2="13" y2="14.5" stroke="#444" stroke-width="0.8"/>
+</svg>
