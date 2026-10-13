@@ -39,7 +39,7 @@ describe("FlyFileDecorationProvider", () => {
 
   it("caps badge at '9+' for more than 9 findings", () => {
     const findings = Array.from({ length: 10 }, (_, i) =>
-      makeFinding("src/app.ts", `id${i}`, "suggestion")
+      makeFinding("src/app.ts", `id${i}`, "important")
     );
     findingsStore.setResults(findings, [], ROOT);
     const provider = new FlyFileDecorationProvider();
@@ -50,7 +50,7 @@ describe("FlyFileDecorationProvider", () => {
 
   it("uses critical color when any finding is critical", () => {
     findingsStore.setResults(
-      [makeFinding("src/app.ts", "a", "suggestion"), makeFinding("src/app.ts", "b", "critical")],
+      [makeFinding("src/app.ts", "a", "important"), makeFinding("src/app.ts", "b", "critical")],
       [],
       ROOT
     );
@@ -61,9 +61,9 @@ describe("FlyFileDecorationProvider", () => {
     provider.dispose();
   });
 
-  it("uses important color for important+suggestion mix (no critical)", () => {
+  it("uses important color when all findings are important", () => {
     findingsStore.setResults(
-      [makeFinding("src/app.ts", "a", "suggestion"), makeFinding("src/app.ts", "b", "important")],
+      [makeFinding("src/app.ts", "a", "important"), makeFinding("src/app.ts", "b", "important")],
       [],
       ROOT
     );

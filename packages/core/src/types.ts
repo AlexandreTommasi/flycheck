@@ -10,7 +10,7 @@ export interface Finding {
   file: string;
   startLine: number;
   endLine: number;
-  severity: "critical" | "important" | "suggestion";
+  severity: "critical" | "important";
   category: string;
   origin: "triage" | "analysis" | "feedback";
   technicalDescription: string;

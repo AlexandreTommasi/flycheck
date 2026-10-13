@@ -26,7 +26,9 @@ export interface RunSummary {
   totalFindings: number;
   feedbacksGenerated: number;
   feedbacksExcluded: number;
-  findingsBySeverity: Record<"critical" | "important" | "suggestion", number>;
+  findingsBySeverity: Record<"critical" | "important", number>;
+  discardedByCategory?: Record<string, number>;
+  discardedTotal?: number;
   language: SupportedLanguage;
   durationMs: number;
   analysisTokens?: AgentTokenSummary;

@@ -14,42 +14,46 @@ Software, INATEL).
 - ✅ **Agente de Triagem** implementado: detecção de segredos expostos
   (OpenAI, Anthropic, Google/Gemini, Slack) e de 5 padrões de código
   perigosos via análise de AST (eval, SQL injection, innerHTML não
-  sanitizado, TLS desabilitado). 20 testes automatizados passando.
+  sanitizado, TLS desabilitado). 21 testes automatizados passando.
 - ✅ **Agente de Análise Contextual** implementado: usa LLM via sistema
-  BYOK (Anthropic implementado; OpenAI e Google como placeholders). Recebe
-  o código e os achados da Triagem, identifica problemas sutis via tool use
-  estruturado. 9 testes automatizados passando.
+  BYOK (apenas Anthropic via variável `ANTHROPIC_API_KEY`; OpenAI e Google
+  são placeholders). Recebe o código e os achados da Triagem, identifica
+  problemas sutis via tool use estruturado. Após a análise,
+  `postProcessFindings` aplica o filtro defensivo (descarta achados de
+  categorias defensivas sem sobreposição com a triagem, registrando em
+  `discardedByCategory`) e a deduplicação por sobreposição de linhas —
+  mesma lógica na extensão e no runner CLI. FlyCheck exibe apenas falhas
+  concretas (`critical` e `important`), todas com feedback; o modelo é
+  instruído a não gerar conselhos genéricos, e os que escaparem são
+  descartados em código e registrados no histórico. 43 testes automatizados
+  passando.
 - ✅ **Agente de Feedback Educativo** implementado: converte achados técnicos
   em explicações didáticas (o que está errado, por que importa, consequência
   real, pergunta socrática, sugestão de correção). 1 chamada de LLM por
-  achado em paralelo. 18 testes automatizados passando.
+  achado em paralelo; todo achado que chega ao resultado final recebe
+  feedback. `max_tokens` do modelo fixado em 500. 18 testes automatizados
+  passando.
 - ✅ **Sistema de logs do pipeline** implementado: cada execução grava um
-  resumo estatístico em `packages/core/logs/runs.jsonl` e cada erro
-  (truncamento, validação, exceção de API) uma linha detalhada em
-  `errors.jsonl`, ligados por um `runId`. O comando `npm run log-summary`
-  mostra o agregado. 26 testes automatizados passando.
+  resumo estatístico em `packages/core/logs/runs.jsonl` (incluindo
+  `discardedByCategory` e `discardedTotal`) e cada erro (truncamento,
+  validação, exceção de API) uma linha detalhada em `errors.jsonl`, ligados
+  por um `runId`. O comando `npm run log-summary` mostra o agregado. 26
+  testes automatizados passando.
 - ✅ **Controle de custo** implementado: medição de tokens por agente com
   estimativa de custo em USD (gravada em `runs.jsonl`); flags de economia
   `--only-triage`, `--no-feedback`, `--max-findings N`, `--yes`; prompt do
   Feedback envia só o bloco relevante (não o arquivo inteiro) com numeração
-  de linha; `max_tokens` do Feedback reduzido a 1500; prompt caching no
-  sistema de prompt do Feedback (~1150 tokens). 7 testes adicionais.
-  Total core: **150 testes** passando (11 arquivos). **51 testes** na extensão (9 arquivos).
-- 🚧 **Integração mínima com o VSCode**: implementada, ainda não validada
-  em execução. O comando `FlyCheck: Analisar Workspace` conecta o pipeline
-  completo (Triagem + Análise Contextual + Feedback Educativo) e imprime
-  os achados com feedback no painel Output ("FlyCheck"). Ainda sem
-  interface visual (badges, mosca, webview) — só texto no console por enquanto.
-- 🚧 **Menu de ações da sidebar**: implementado. A view tem quatro estados
-  controlados por context keys: **vazio** (`flycheck.emptyState`) exibe
-  "Analisar código"; **analisando** (`flycheck.scanning`) exibe mensagem de
-  progresso sem botões; **com achados** exibe "Analisar novamente" e
-  "Limpar achados"; **dev** (`flycheck.devMode`, superposto) exibe
-  "Mostrar achados de exemplo [dev]" (não chama a API). `findingsStore`
-  sincroniza o pipeline com os indicadores visuais via `onDidChange`.
-- 🚧 **Extensão VSCode**: scaffold do restante (decorations, painel de
-  diagnósticos, sidebar, webview) criado, mas ainda sem lógica conectada ao
-  `@flycheck/core`.
+  de linha; prompt caching no sistema de prompt do Feedback (~1150 tokens).
+  Total core: **160 testes** passando (11 arquivos). **51 testes** na extensão (9 arquivos).
+- ✅ **Integração com o VSCode** implementada (não validada em produção): o
+  comando `FlyCheck: Analisar código` conecta o pipeline completo e imprime
+  os achados com feedback no painel Output. Indicadores visuais
+  implementados: bloco de destaque por severidade (`critical`/`important`),
+  ícone de mosca na calha, balão de fala na primeira linha do bloco, badge
+  com contagem de achados no Explorer, limpeza automática ao editar o
+  arquivo, comando `FlyCheck: Limpar achados`, comando de desenvolvimento
+  `FlyCheck: Mostrar achados de exemplo [dev]`. Ainda em desenvolvimento:
+  lista de achados na sidebar e painel de explicação didática.
 
 ## Como funciona (pipeline de agentes)
 

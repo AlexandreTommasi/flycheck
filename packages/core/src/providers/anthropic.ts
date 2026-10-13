@@ -52,8 +52,9 @@ const REPORT_FINDINGS_TOOL = {
             },
             severity: {
               type: "string",
-              enum: ["critical", "important", "suggestion"],
-              description: "Severity of the problem",
+              enum: ["critical", "important"],
+              description:
+                "Severity of the problem: 'critical' for exploitable security issues, 'important' for concrete correctness failures",
             },
             category: {
               type: "string",

@@ -37,7 +37,7 @@ function buildSamples(fileUri: vscode.Uri): {
       file,
       startLine: 9,
       endLine: 9,
-      severity: "suggestion",
+      severity: "important",
       category: "unsafe-innerHTML",
       origin: "triage",
       technicalDescription: "Direct innerHTML assignment without sanitization.",

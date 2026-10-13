@@ -98,17 +98,17 @@ describe("FlyDecorator", () => {
     vi.clearAllMocks();
   });
 
-  it("creates seven decoration types on construction (3 blocks + 1 gutter icon + 3 bubbles)", () => {
+  it("creates five decoration types on construction (2 blocks + 1 gutter icon + 2 bubbles)", () => {
     const dec = new FlyDecorator(EXT_URI);
-    expect(vscode.window.createTextEditorDecorationType).toHaveBeenCalledTimes(7);
+    expect(vscode.window.createTextEditorDecorationType).toHaveBeenCalledTimes(5);
     dec.dispose();
   });
 
-  it("clearDecorations calls setDecorations seven times on the editor", () => {
+  it("clearDecorations calls setDecorations five times on the editor", () => {
     const dec = new FlyDecorator(EXT_URI);
     const editor = { setDecorations: vi.fn() } as unknown as vscode.TextEditor;
     dec.clearDecorations(editor);
-    expect(editor.setDecorations).toHaveBeenCalledTimes(7);
+    expect(editor.setDecorations).toHaveBeenCalledTimes(5);
     dec.dispose();
   });
 

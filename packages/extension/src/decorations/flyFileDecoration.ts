@@ -2,16 +2,14 @@ import * as vscode from "vscode";
 import { findingsStore } from "../store/findingsStore";
 import type { Finding } from "@flycheck/core";
 
-function maxSeverity(findings: Finding[]): Finding["severity"] {
+function maxSeverity(findings: Finding[]): "critical" | "important" {
   if (findings.some((f) => f.severity === "critical")) return "critical";
-  if (findings.some((f) => f.severity === "important")) return "important";
-  return "suggestion";
+  return "important";
 }
 
-const SEVERITY_COLOR: Record<Finding["severity"], vscode.ThemeColor> = {
+const SEVERITY_COLOR: Record<"critical" | "important", vscode.ThemeColor> = {
   critical: new vscode.ThemeColor("flycheck.critical.badge"),
   important: new vscode.ThemeColor("flycheck.important.badge"),
-  suggestion: new vscode.ThemeColor("flycheck.suggestion.badge"),
 };
 
 /** Provides Explorer badge decorations for files that have FlyCheck findings.

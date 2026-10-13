@@ -116,9 +116,8 @@ export function expandToBlock(
 }
 
 const SEVERITY_RANK: Record<Finding["severity"], number> = {
-  critical: 3,
-  important: 2,
-  suggestion: 1,
+  critical: 2,
+  important: 1,
 };
 
 /**

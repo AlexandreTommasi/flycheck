@@ -42,6 +42,7 @@ export interface RunStats {
   feedbacksGenerated: number;
   feedbacksExcluded: number;
   findings: Finding[];
+  discardedByCategory?: Map<string, number>;
   language?: SupportedLanguage;
   analysisTokens?: TokenUsage;
   feedbackTokens?: TokenUsage;
@@ -67,7 +68,7 @@ export interface RunLogger {
 }
 
 function countBySeverity(findings: Finding[]): RunSummary["findingsBySeverity"] {
-  const counts = { critical: 0, important: 0, suggestion: 0 };
+  const counts = { critical: 0, important: 0 };
   for (const finding of findings) {
     counts[finding.severity] += 1;
   }
@@ -126,6 +127,14 @@ export function createRunLogger(options: RunLoggerOptions): RunLogger {
     runId,
     reportError,
     finish(stats: RunStats): RunSummary {
+      const discardedByCategory: Record<string, number> | undefined =
+        stats.discardedByCategory && stats.discardedByCategory.size > 0
+          ? Object.fromEntries(stats.discardedByCategory)
+          : undefined;
+      const discardedTotal = stats.discardedByCategory
+        ? [...stats.discardedByCategory.values()].reduce((s, n) => s + n, 0)
+        : undefined;
+
       const summary: RunSummary = {
         runId,
         timestamp: new Date().toISOString(),
@@ -137,6 +146,7 @@ export function createRunLogger(options: RunLoggerOptions): RunLogger {
         feedbacksGenerated: stats.feedbacksGenerated,
         feedbacksExcluded: stats.feedbacksExcluded,
         findingsBySeverity: countBySeverity(stats.findings),
+        ...(discardedByCategory && { discardedByCategory, discardedTotal }),
         language: stats.language ?? "pt-BR",
         durationMs: Date.now() - startedAt,
         ...(stats.analysisTokens && { analysisTokens: toAgentTokenSummary(stats.analysisTokens) }),

@@ -5,23 +5,17 @@ import type { ErrorReporter } from "../logging/types";
 import type { AIProvider, TokenUsage } from "../providers/types";
 import { expandToBlock, deduplicateFindings } from "../shared/expandToBlock";
 
-// Safety net applied after the LLM response — configurable constants.
-// MAX_FINDINGS_PER_FILE caps critical/important findings from analysis per file.
-// FEEDBACK_SEVERITIES controls which severities are forwarded to the Feedback agent.
-export const MAX_FINDINGS_PER_FILE = 3;
-export const FEEDBACK_SEVERITIES = new Set<Finding["severity"]>(["critical", "important"]);
-
 const SEVERITY_ORDER: Record<Finding["severity"], number> = {
   critical: 0,
   important: 1,
-  suggestion: 2,
 };
 
 // Deterministic noise filter: analysis findings in these categories (or matching
-// the prefix patterns) are downgraded to "suggestion" and excluded from Feedback,
-// unless a Triage finding in the same file has overlapping line ranges.
-// Rationale: beginners shouldn't be overwhelmed with defensive-robustness advice —
-// only problems with security or correctness impact matter at this stage.
+// the prefix patterns) are discarded, unless a Triage finding in the same file
+// has overlapping line ranges (in which case the analysis finding is kept at its
+// original severity).
+// Rationale: only concrete security/correctness failures are shown to the user;
+// generic robustness advice is discarded and recorded in discardedByCategory.
 export const DEFENSIVE_CATEGORIES = new Set([
   "missing-validation",
   "missing-input-validation",
@@ -38,17 +32,15 @@ export const DEFENSIVE_CATEGORIES = new Set([
   "missing-configuration",
   "incorrect-string-concatenation",
   "unsafe-string-accumulation",
-  "unvalidated-input-usage",
-  "dangerous-logic",
-  "dangerous-api-assumption",
-  "unsafe-data-access",
 ]);
 
 // Prefix patterns cover LLM variants not in the exact list above.
+// NOTE: "unsafe-data-" prefix is intentionally absent — "unsafe-data-access" and
+// similar categories describe real data vulnerabilities and must NOT be treated as
+// defensive advice.
 const DEFENSIVE_PREFIXES = [
   "missing-",
   "unhandled-",
-  "unsafe-data-",
   "unconfigured-",
   "resource-leak",
   "incomplete-",
@@ -79,16 +71,51 @@ export const TRIAGE_CRITICAL_CATEGORIES = new Set([
 
 export interface DefensiveFilterResult {
   findings: Finding[];
-  /** Counts how many analysis findings were downgraded to suggestion, keyed by category. */
-  downgradedByCategory: Map<string, number>;
+  /** Counts how many analysis findings were discarded (defensive category, no triage overlap), keyed by category. */
+  discardedByCategory: Map<string, number>;
   /** Counts how many analysis critical findings were capped to important, keyed by category. */
   cappedCriticalByCategory: Map<string, number>;
 }
 
 /**
+ * Canonical post-processing pipeline applied to every scan, regardless of the
+ * entry point (extension or CLI runner).
+ *
+ * Order:
+ *   1. applyDefensiveFilter  — descarta categorias defensivas do analysis (sem overlap de triagem)
+ *                              e cappeia "critical" fora das categorias da Triagem a "important"
+ *   2. merge triage + filtered analysis
+ *   3. deduplicateByRange    — quando dois achados se sobrepõem em linha no mesmo arquivo,
+ *                              mantém o de maior severidade (triage > analysis no empate)
+ *
+ * Only "critical" and "important" findings survive; all discarded findings are
+ * counted in discardedByCategory for logging.
+ */
+export function postProcessFindings(
+  triageFindings: Finding[],
+  analysisFindings: Finding[]
+): { findings: Finding[] } & Pick<
+  DefensiveFilterResult,
+  "discardedByCategory" | "cappedCriticalByCategory"
+> {
+  const {
+    findings: filteredAnalysis,
+    discardedByCategory,
+    cappedCriticalByCategory,
+  } = applyDefensiveFilter(analysisFindings, triageFindings);
+
+  const combined = [...triageFindings, ...filteredAnalysis];
+  const findings = deduplicateByRange(combined);
+
+  return { findings, discardedByCategory, cappedCriticalByCategory };
+}
+
+/**
  * Applies two normalisation passes to analysis findings:
  *
- * 1. Defensive-category findings without a triage overlap are downgraded to "suggestion".
+ * 1. Defensive-category findings without a triage overlap are DISCARDED (not downgraded).
+ *    When a triage finding overlaps on the same file, the analysis finding is kept at its
+ *    original severity — it reinforces a known problem.
  * 2. "critical" findings whose category is NOT in TRIAGE_CRITICAL_CATEGORIES are capped
  *    at "important" (the LLM cannot reliably establish exploitability for novel categories).
  *
@@ -98,21 +125,20 @@ export function applyDefensiveFilter(
   analysisFindings: Finding[],
   triageFindings: Finding[]
 ): DefensiveFilterResult {
-  const downgradedByCategory = new Map<string, number>();
+  const discardedByCategory = new Map<string, number>();
   const cappedCriticalByCategory = new Map<string, number>();
   const findings: Finding[] = [];
 
   for (const finding of analysisFindings) {
-    // Pass 1: defensive category without triage overlap → suggestion
+    // Pass 1: defensive category without triage overlap → DISCARD
     if (isDefensiveCategory(finding.category)) {
       const hasTriageOverlap = triageFindings.some(
         (t) => t.file === finding.file && rangesOverlap(t, finding)
       );
       if (!hasTriageOverlap) {
-        findings.push({ ...finding, severity: "suggestion" });
-        downgradedByCategory.set(
+        discardedByCategory.set(
           finding.category,
-          (downgradedByCategory.get(finding.category) ?? 0) + 1
+          (discardedByCategory.get(finding.category) ?? 0) + 1
         );
         continue;
       }
@@ -131,7 +157,7 @@ export function applyDefensiveFilter(
     findings.push(finding);
   }
 
-  return { findings, downgradedByCategory, cappedCriticalByCategory };
+  return { findings, discardedByCategory, cappedCriticalByCategory };
 }
 
 /**
@@ -275,13 +301,10 @@ export async function analyzeProject(
     }
 
     const deduplicated = deduplicateFindings(fileFindings);
-    // Safety net: cap critical/important at MAX_FINDINGS_PER_FILE per file (suggestions uncapped).
-    const critImp = deduplicated
-      .filter((f) => f.severity !== "suggestion")
-      .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
-      .slice(0, MAX_FINDINGS_PER_FILE);
-    const suggestions = deduplicated.filter((f) => f.severity === "suggestion");
-    result.push(...critImp, ...suggestions);
+    const sorted = [...deduplicated].sort(
+      (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.startLine - b.startLine
+    );
+    result.push(...sorted);
   }
 
   onTotalUsage?.(accUsage);

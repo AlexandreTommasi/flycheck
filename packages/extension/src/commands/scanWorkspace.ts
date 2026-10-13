@@ -5,6 +5,7 @@ import {
   scanWorkspace,
   findFiles,
   analyzeProject,
+  postProcessFindings,
   generateFeedback,
   createRunLogger,
   AnthropicProvider,
@@ -55,18 +56,28 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
       // This must be replaced with VSCode's SecretStorage once the BYOK flow is
       // implemented (see docs/flycheck-spec.md, BYOK section).
       const provider = new AnthropicProvider();
-      const analysisFindings: Finding[] = await analyzeProject(
+      const rawAnalysisFindings: Finding[] = await analyzeProject(
         rootPath,
         triageFindings,
         provider,
         logger.reportError
       );
       outputChannel.appendLine(
-        `Análise Contextual concluída: ${analysisFindings.length} achado(s).`
+        `Análise Contextual concluída: ${rawAnalysisFindings.length} achado(s) antes dos filtros.`
       );
 
-      const allFindings = [...triageFindings, ...analysisFindings];
-      outputChannel.appendLine(`Total de achados: ${allFindings.length}.`);
+      // Apply defensive noise filter + range deduplication — same pipeline as the CLI runner.
+      const { findings: allFindings, discardedByCategory } = postProcessFindings(
+        triageFindings,
+        rawAnalysisFindings
+      );
+      const analysisFindings = allFindings.filter((f) => f.origin === "analysis");
+      const discardedTotal = [...discardedByCategory.values()].reduce((s, n) => s + n, 0);
+      if (discardedTotal > 0) {
+        const cats = [...discardedByCategory.entries()].map(([c, n]) => `${n}x ${c}`).join(", ");
+        outputChannel.appendLine(`Descartados pelo filtro defensivo: ${discardedTotal} (${cats}).`);
+      }
+      outputChannel.appendLine(`Total de achados após filtros: ${allFindings.length}.`);
 
       // Step 3: Educational Feedback — one LLM call per finding, run in parallel.
       // Files that cannot be read are excluded from feedback generation to avoid
@@ -90,6 +101,7 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
         feedbacksGenerated: feedbacks.length,
         feedbacksExcluded: findingsForFeedback.length - feedbacks.length,
         findings: allFindings,
+        discardedByCategory,
       });
 
       // Publish results to the store so decorations and badges update automatically.
