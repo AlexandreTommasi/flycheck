@@ -89,13 +89,13 @@ describe("createRunLogger", () => {
         makeFinding({ severity: "critical" }),
         makeFinding({ severity: "critical" }),
         makeFinding({ severity: "important" }),
-        makeFinding({ severity: "suggestion" }),
-        makeFinding({ severity: "suggestion" }),
+        makeFinding({ severity: "important" }),
+        makeFinding({ severity: "important" }),
       ],
     });
 
     expect(summary.totalFindings).toBe(5);
-    expect(summary.findingsBySeverity).toEqual({ critical: 2, important: 1, suggestion: 2 });
+    expect(summary.findingsBySeverity).toEqual({ critical: 2, important: 3 });
     expect(summary.targetPath).toBe("meu-projeto");
     expect(summary.language).toBe("pt-BR");
     expect(summary.durationMs).toBeGreaterThanOrEqual(0);

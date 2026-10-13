@@ -25,6 +25,12 @@ vi.mock("@flycheck/core", () => {
     scanWorkspace: vi.fn(),
     findFiles: vi.fn().mockResolvedValue([]),
     analyzeProject: vi.fn(),
+    // Pass-through: combines triage + analysis findings so tests can assert on the merged list.
+    postProcessFindings: vi.fn((triage: Finding[], analysis: Finding[]) => ({
+      findings: [...triage, ...analysis],
+      discardedByCategory: new Map(),
+      cappedCriticalByCategory: new Map(),
+    })),
     generateFeedback: vi.fn(),
     AnthropicProvider: vi.fn(),
     createRunLogger: vi.fn().mockReturnValue(mockLogger),
@@ -227,7 +233,7 @@ describe("registerScanWorkspaceCommand", () => {
       file: "/workspace/app/inaccessible.ts",
       startLine: 1,
       endLine: 2,
-      severity: "suggestion",
+      severity: "important",
       category: "code-style",
       origin: "triage",
       technicalDescription: "Arquivo protegido",

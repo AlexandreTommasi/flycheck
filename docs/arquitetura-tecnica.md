@@ -72,7 +72,7 @@ interface Finding {
   file: string;                  // caminho absoluto do arquivo analisado
   startLine: number;             // linha onde o problema começa (1-indexed)
   endLine: number;               // linha onde o problema termina (1-indexed)
-  severity: "critical" | "important" | "suggestion";
+  severity: "critical" | "important";
   category: string;              // texto livre — TriageCategory ou livre (LLM)
   origin: "triage" | "analysis" | "feedback";
   technicalDescription: string;  // descrição técnica detalhada do problema
@@ -113,9 +113,9 @@ sutis que análise estática não detecta.
 
 | Arquivo        | O que faz |
 | -------------- | --------- |
-| `index.ts`     | **Ponto de entrada do agente.** Exporta `analyzeProject(rootPath, triageFindings, provider, onError?)`. Para cada arquivo: lê o conteúdo, filtra os achados da triagem que pertencem a esse arquivo, chama `provider.analyzeCode(code, fileTriageFindings, fileName)`, mapeia os `RawFinding[]` retornados para `Finding[]` com `origin: "analysis"` e id gerado. Uma falha do provider é reportada via `onError` como `api-exception` e **relançada** (o comportamento de abortar a execução não mudou). |
-| `prompt.ts`    | Exporta `buildPrompt(code, triageFindings, fileName)`. Monta o prompt enviado ao LLM: inclui o código completo, a lista de achados já encontrados pela triagem (para o modelo não repetir), e instruções para chamar `report_findings` com os problemas encontrados. |
-| `index.test.ts`| **11 testes.** Usa `FakeProvider` (implementa `AIProvider` sem chamada real à API) para testar: mapeamento correto para `Finding`, lista vazia, múltiplos arquivos, filtragem de achados por arquivo, reporte de `api-exception` com relançamento, e funcionamento sem `onError`. Testa também `getProvider` para os 3 nomes (incluindo verificação de que `OpenAIProvider` e `GoogleProvider` lançam erro `TODO` para `generateFeedback`). |
+| `index.ts`     | **Ponto de entrada do agente.** Exporta `analyzeProject`, `postProcessFindings`, `applyDefensiveFilter`, `deduplicateByRange`, `isDefensiveCategory`, `DEFENSIVE_CATEGORIES`, `TRIAGE_CRITICAL_CATEGORIES`. `analyzeProject` percorre os arquivos em série: lê o conteúdo, chama `provider.analyzeCode`, mapeia os `RawFinding[]` para `Finding[]` (com `expandToBlock` e deduplicação por id), e retorna os achados ordenados por severidade e depois por linha — sem limite por arquivo. Uma falha do provider é reportada via `onError` como `api-exception` e relançada. `postProcessFindings(triageFindings, analysisFindings)` é a função canônica de pós-processamento: aplica `applyDefensiveFilter` (descarta achados de categorias defensivas sem sobreposição de linha com triagem, registrando em `discardedByCategory`; cappa `"critical"` fora das categorias da Triagem para `"important"`) e depois `deduplicateByRange` (remove sobreposições de linha). Retorna `{ findings, discardedByCategory, cappedCriticalByCategory }`. É chamada tanto pelo runner CLI quanto pela extensão, garantindo comportamento idêntico. FlyCheck exibe apenas falhas concretas (`critical` e `important`) — não há severidade `"suggestion"`. |
+| `prompt.ts`    | Exporta `buildPrompt(code, triageFindings, fileName)`. Monta o prompt enviado ao LLM: inclui o código completo com numeração de linhas, a lista de achados já encontrados pela triagem (para o modelo não repetir), instruções de calibração de severidade e filtro de ruído (apenas `"critical"` e `"important"`, sem `"suggestion"`), e instrução para chamar `report_findings` com os problemas encontrados. |
+| `index.test.ts`| **43 testes** no arquivo. Cobre: mapeamento para `Finding`, lista vazia, múltiplos arquivos, filtragem por arquivo, `api-exception` com relançamento, operação sem `onError`, bounds inválidos, `expandToBlock`, deduplicação por id; sem limite por arquivo (6+ achados passam todos); ordenação por severidade depois por linha; `isDefensiveCategory` (exact match, prefix, categorias removidas não são defensivas); `applyDefensiveFilter` (descarte de defensivos sem sobreposição, conservação com sobreposição, cap de critical, prefixos defensivos, contagem por categoria); `deduplicateByRange` (sobreposição de linhas, tiebreaker triage > analysis, arquivos distintos, adjacência); `postProcessFindings` (pass-through de triagem, descarte de defensivos e registro em `discardedByCategory`, 4 categorias removidas não são defensivas, defensivo COM sobreposição mantido); `getProvider` para os 3 providers. |
 
 Para detalhes ver [`docs/agentes/analise-contextual.md`](agentes/analise-contextual.md).
 
@@ -232,9 +232,9 @@ limpeza automática ao editar.
 | ----------------------------------------- | --------- |
 | `src/extension.ts`                        | **Entry point da extensão.** `activate` inicializa os context keys (`flycheck.devMode`, `flycheck.emptyState`, `flycheck.scanning`), instancia todos os componentes e registra os comandos. Mantém `flycheck.emptyState` sincronizado com o `findingsStore` via `onDidChange`. Limpa achados obsoletos via `onDidChangeTextDocument`. |
 | `src/store/findingsStore.ts`              | **Store centralizado de achados.** `FindingsStore` (singleton `findingsStore`) mantém `Map<uri, { findings, feedbacks }>`. API: `setResults(findings, feedbacks, workspaceRoot)`, `getForFile`, `getAllFiles`, `clearFile`, `clearAll`, `onDidChange` (dispara `vscode.Uri[]`). Resolve caminhos relativos para URI absoluta via `resolveToUri` (normaliza separadores Windows). |
-| `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Executa o pipeline completo (`scanWorkspace` → `analyzeProject` → `generateFeedback`). Guard `isScanning` bloqueia segundo clique. Ao final, chama `findingsStore.setResults(allFindings, feedbacks, rootPath)`. Gerencia `flycheck.scanning` via `setContext`. O `runId` é impresso no Output para cruzar com os logs. |
+| `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Executa o pipeline completo: `scanWorkspace` → `analyzeProject` → `postProcessFindings` (filtro defensivo + dedup por linha) → `generateFeedback`. Guard `isScanning` bloqueia segundo clique. Se `discardedTotal > 0`, imprime no Output a contagem e as categorias descartadas. Ao final, chama `findingsStore.setResults(allFindings, feedbacks, rootPath)`. Gerencia `flycheck.scanning` via `setContext`. O `runId` é impresso no Output para cruzar com os logs. |
 | `src/commands/clearFindings.ts`           | Registra `flycheck.clearFindings`. Chama `findingsStore.clearAll()`, que dispara `onDidChange` e atualiza `flycheck.emptyState` automaticamente. |
-| `src/commands/debugLoadSample.ts`         | Registra `flycheck.debug.loadSample` (`[dev]`). Carrega 3 achados fictícios (critical, important, suggestion) com feedbacks no arquivo atualmente aberto. Não chama a API. Exige editor ativo. |
+| `src/commands/debugLoadSample.ts`         | Registra `flycheck.debug.loadSample` (`[dev]`). Carrega 3 achados fictícios (critical, important, important) com feedbacks no arquivo atualmente aberto. Não chama a API. Exige editor ativo. |
 | `src/decorations/flyDecorator.ts`         | `FlyDecorator` — 7 tipos de decoração: 3 blocos de fundo (uma por severidade), ícone no gutter (1 tipo) e 3 balões de fala (uma por severidade). O balão usa `after` pseudo-elemento com fundo sólido, texto contrastante e cantos arredondados via `textDecoration` (não é API oficial — isolado na constante `BUBBLE_CSS`). Texto gerado por `buildBalloonText` (primeira frase da flySpeech truncada em 90 caracteres, ou categoria·severidade em português como fallback). Exporta `toEditorRange` e `buildBalloonText`. |
 | `src/decorations/flyFileDecoration.ts`    | `FlyFileDecorationProvider` — implementa `vscode.FileDecorationProvider`. Exibe badge com contagem (máx. "9+") e cor pela severidade máxima do arquivo na árvore do Explorer. Propaga para pastas pai via `propagate: true`. |
 | `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Scaffold; será conectado ao store em sprint futura. |
@@ -300,7 +300,16 @@ packages/extension/src/commands/scanWorkspace.ts
         │         │
         │         ├──► buildPrompt(code, triageFindings, fileName) ← src/analysis/prompt.ts
         │         └──► provider.analyzeCode(...)     ← src/providers/anthropic.ts
-        │                   └──► Finding[] (origin: "analysis")
+        │                   └──► Finding[] (origin: "analysis", ordenados por severidade·linha)
+        │
+        ├──► postProcessFindings(triageFindings, rawAnalysisFindings) ← src/analysis/index.ts
+        │         │
+        │         ├──► applyDefensiveFilter(analysisFindings, triageFindings)
+        │         │         └──► descarta achados defensivos sem sobreposição de linha com triagem
+        │         │              registra categorias descartadas em discardedByCategory
+        │         │              cappa "critical" fora das categorias da Triagem → "important"
+        │         └──► deduplicateByRange([...triage, ...filteredAnalysis])
+        │                   └──► Finding[] sem sobreposições de linha (triage > analysis no empate)
         │
         └──► generateFeedback(allFindings, codeMap, provider, "pt-BR", onError) ← src/feedback/index.ts
                           └──► EducationalFeedback[] (1 por achado, em paralelo)

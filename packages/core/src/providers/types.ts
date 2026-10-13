@@ -11,7 +11,7 @@ export interface TokenUsage {
 export interface RawFinding {
   startLine: number;
   endLine: number;
-  severity: "critical" | "important" | "suggestion";
+  severity: "critical" | "important";
   category: string;
   technicalDescription: string;
 }

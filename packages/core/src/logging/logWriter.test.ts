@@ -22,7 +22,7 @@ function makeSummary(overrides: Partial<RunSummary> = {}): RunSummary {
     totalFindings: 56,
     feedbacksGenerated: 53,
     feedbacksExcluded: 3,
-    findingsBySeverity: { critical: 22, important: 30, suggestion: 4 },
+    findingsBySeverity: { critical: 22, important: 30 },
     language: "pt-BR",
     durationMs: 184320,
     ...overrides,

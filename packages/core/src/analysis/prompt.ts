@@ -40,25 +40,34 @@ This code runs in JavaScript/TypeScript, in Node.js or the VS Code Extension Hos
 
 - "critical": the problem allows data corruption, unauthorized access, security exploitation (injection, traversal, exposure of secrets/user data), or a crash that stops the core functionality of the file.
 - "important": the problem produces incorrect behavior or silently wrong results in normal or foreseeable use, but does not by itself expose a security hole or crash the whole flow.
-- "suggestion": a real but low-impact issue, or something that only matters in edge cases unlikely to occur in this tool's real usage context.
 
-Do not default to "important" out of caution. If a finding does not clearly meet the "critical" bar, downgrade it, and if it does not clearly meet "important", downgrade to "suggestion" or discard it.
+**There is no "suggestion" severity.** If a finding does not clearly meet "critical" or "important", discard it entirely.
+
+## Scope: ONLY concrete security and correctness failures
+
+Report ONLY findings where you can state, concretely and specifically, that:
+(a) an attacker can exploit the code, or sensitive data is exposed, or irreversible data loss occurs → "critical"; or
+(b) the code produces observably wrong results or silently incorrect data in normal use → "important".
+
+**DO NOT report** any of the following — they are generic robustness advice, not findings:
+- Missing input validation, null checks, or parameter guards, unless the missing check is the direct cause of a concrete, demonstrable exploit or data corruption in the code you were given.
+- Missing error handling, absent try/catch, or unhandled rejections, unless the failure silently corrupts shared state or swallows a critical error the user can never recover from with a specific, visible consequence.
+- Missing rate limiting, debouncing, retry logic, or other defensive patterns.
+- Incomplete configurations, missing timeouts, or resource leaks that only matter in production-scale scenarios not present in the code.
+- Naming conventions, code style, or optional refactoring improvements.
+- Incomplete error messages or missing logging.
+- Findings about code that is clearly scaffolding, empty, or placeholder.
+
+**Severity calibration:**
+- Use "critical" ONLY when the problem allows an attacker to exploit the system, exposes credentials/secrets, or causes irreversible data loss. JSON.parse without try/catch, incomplete configuration, missing validation, and similar patterns are NOT "critical" unless they directly create an exploitable path in the code shown.
+- Use "important" ONLY for concrete wrong-behavior scenarios visible in the code — not hypothetical edge cases.
+- If a file is correct and has no real problems, call the tool with an empty list. Returning an empty list is the right answer for a clean file.
 
 ## Relevance filter (apply before reporting each finding)
 
-Before including any finding, ask: "Does this affect observable behavior — wrong data, a crash, a security hole, or leaked information — in a way that someone with no formal training needs to learn about right now?" If the answer is no, and the concern is instead about advanced software architecture, design patterns (e.g. IDisposable, debouncing, atomic check-then-act), or long-term maintainability of a mature production system, DO NOT report it.
+Before including any finding, ask: "Can I point to a specific line, a specific input value, and a specific wrong output or exploit that results from this?" If the answer is no, or if the concern is about software architecture, design patterns, or long-term maintainability, DO NOT report it.
 
-If the file is clearly incomplete scaffolding — empty classes, functions that only call an API without processing data, placeholder returns, TODO comments — do not generate a long list of hypothetical "best practice" findings for code that does not do anything yet. Returning an empty or near-empty list for this kind of file is correct and expected.
-
-**Noise filter — the following are NOT worth reporting unless they directly cause a security vulnerability or break the common use case:**
-- Missing defensive parameter validation (e.g. "this function doesn't check if x is null") when the call site in scope already guarantees valid input or when the failure would simply throw and stop execution cleanly.
-- Absent try/catch blocks, unless the unhandled rejection silently corrupts state or swallows a critical error that the user can never recover from.
-- Naming conventions, code style, or optional refactoring improvements.
-- Incomplete error messages or missing logging.
-
-**Severity calibration:**
-- Use "critical" ONLY when the problem allows an attacker to exploit the system, exposes credentials/secrets, or causes irreversible data loss. JSON.parse without try/catch, incomplete configuration, and similar issues are at most "important" or "suggestion".
-- If a file is correct and has no real problems, call the tool with an empty list. Returning an empty list is the right answer for a clean file.
+If the file is clearly incomplete scaffolding — empty classes, functions that only call an API without processing data, placeholder returns, TODO comments — return an empty list.
 
 ## Examples to calibrate what counts as a good finding
 

@@ -9,12 +9,7 @@ import * as readline from "readline";
 import * as path from "path";
 import { AnthropicProvider } from "../src/providers/anthropic";
 import { scanWorkspace, findFiles } from "../src/triage/index";
-import {
-  analyzeProject,
-  applyDefensiveFilter,
-  deduplicateByRange,
-  FEEDBACK_SEVERITIES,
-} from "../src/analysis/index";
+import { analyzeProject, postProcessFindings } from "../src/analysis/index";
 import { generateFeedback } from "../src/feedback/index";
 import { createRunLogger } from "../src/logging/runLogger";
 import type { Finding, EducationalFeedback } from "../src/types";
@@ -129,15 +124,19 @@ export async function runPipeline(
     );
   }
 
-  // Apply defensive noise filter before building the execution plan.
+  // Apply defensive noise filter and range deduplication before building the execution plan.
   const {
-    findings: filteredAnalysis,
-    downgradedByCategory,
+    findings: allFindings,
+    discardedByCategory,
     cappedCriticalByCategory,
-  } = applyDefensiveFilter(rawAnalysisFindings, triageFindings);
-  if (downgradedByCategory.size > 0) {
-    console.log(`  Achados rebaixados para suggestion pelo filtro defensivo:`);
-    for (const [cat, count] of [...downgradedByCategory.entries()].sort()) {
+  } = postProcessFindings(triageFindings, rawAnalysisFindings);
+  const analysisFindings = allFindings.filter((f) => f.origin === "analysis");
+  const discardedTotal = [...discardedByCategory.values()].reduce((s, n) => s + n, 0);
+  if (discardedTotal > 0) {
+    console.log(
+      `  ${discardedTotal} achado(s) descartados (categoria defensiva, sem overlap de triagem):`
+    );
+    for (const [cat, count] of [...discardedByCategory.entries()].sort()) {
       console.log(`    ${count}x  ${cat}`);
     }
   }
@@ -147,23 +146,20 @@ export async function runPipeline(
       console.log(`    ${count}x  ${cat}`);
     }
   }
-
-  const analysisFindings = filteredAnalysis;
-  const rawAllFindings = [...triageFindings, ...analysisFindings];
-  const allFindings = deduplicateByRange(rawAllFindings);
-  const deduped = rawAllFindings.length - allFindings.length;
+  const deduped =
+    triageFindings.length + rawAnalysisFindings.length - allFindings.length - discardedTotal;
   if (deduped > 0) {
     console.log(`  ${deduped} achado(s) removidos por sobreposição de linhas (dedup).`);
   }
   console.log(`  Total após filtro: ${allFindings.length} finding(s)`);
 
   // ── Build exact execution plan ──────────────────────────────────────────────
-  const feedbackEligible = allFindings.filter((f) => FEEDBACK_SEVERITIES.has(f.severity));
+  // All findings (critical + important) receive feedback — there is no severity filter.
   const feedbackCallCount = noFeedback
     ? 0
     : maxFindings !== null
-      ? Math.min(feedbackEligible.length, maxFindings)
-      : feedbackEligible.length;
+      ? Math.min(allFindings.length, maxFindings)
+      : allFindings.length;
 
   console.log(`\nPlano de execução:`);
   console.log(`  Análise Contextual  : ${totalFiles} chamada(s) — já concluída`);
@@ -190,6 +186,7 @@ export async function runPipeline(
       feedbacksGenerated: 0,
       feedbacksExcluded: allFindings.length,
       findings: allFindings,
+      discardedByCategory,
       analysisTokens,
     });
     return;
@@ -204,15 +201,14 @@ export async function runPipeline(
       feedbacksGenerated: 0,
       feedbacksExcluded: 0,
       findings: allFindings,
+      discardedByCategory,
       analysisTokens,
     });
     return;
   }
 
-  // Apply severity ordering; filter to FEEDBACK_SEVERITIES; then cap with maxFindings.
-  const sortedFindings = sortBySeverity(allFindings).filter((f) =>
-    FEEDBACK_SEVERITIES.has(f.severity)
-  );
+  // Sort by severity; apply optional --max-findings cap.
+  const sortedFindings = sortBySeverity(allFindings);
   const findingsToProcess =
     maxFindings !== null ? sortedFindings.slice(0, maxFindings) : sortedFindings;
 
@@ -268,6 +264,7 @@ export async function runPipeline(
     feedbacksGenerated: feedbacks.length,
     feedbacksExcluded: findingsToProcess.length - feedbacks.length,
     findings: allFindings,
+    discardedByCategory,
     analysisTokens,
     feedbackTokens,
   });

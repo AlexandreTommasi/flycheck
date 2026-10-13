@@ -101,19 +101,19 @@ describe("deduplicateFindings", () => {
 
   it("keeps higher-severity finding when ids collide", () => {
     const findings = [
-      makeFinding({ id: "dup", severity: "suggestion", technicalDescription: "low" }),
-      makeFinding({ id: "dup", severity: "important", technicalDescription: "high" }),
+      makeFinding({ id: "dup", severity: "important", technicalDescription: "low" }),
+      makeFinding({ id: "dup", severity: "critical", technicalDescription: "high" }),
     ];
     const result = deduplicateFindings(findings);
     expect(result).toHaveLength(1);
-    expect(result[0]!.severity).toBe("important");
+    expect(result[0]!.severity).toBe("critical");
     expect(result[0]!.technicalDescription).toBe("high");
   });
 
   it("keeps existing when new duplicate has lower severity", () => {
     const findings = [
       makeFinding({ id: "dup", severity: "critical", technicalDescription: "critical one" }),
-      makeFinding({ id: "dup", severity: "suggestion", technicalDescription: "weak one" }),
+      makeFinding({ id: "dup", severity: "important", technicalDescription: "less severe one" }),
     ];
     const result = deduplicateFindings(findings);
     expect(result).toHaveLength(1);

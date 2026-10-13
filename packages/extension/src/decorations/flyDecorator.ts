@@ -52,7 +52,6 @@ export function buildBalloonText(
   const severityPt: Record<string, string> = {
     critical: "crítico",
     important: "importante",
-    suggestion: "sugestão",
   };
 
   const fallback = (): string => {
@@ -114,11 +113,9 @@ export function buildBalloonText(
 export class FlyDecorator {
   private blockCritical: vscode.TextEditorDecorationType;
   private blockImportant: vscode.TextEditorDecorationType;
-  private blockSuggestion: vscode.TextEditorDecorationType;
   private gutterIcon: vscode.TextEditorDecorationType;
   private bubbleCritical: vscode.TextEditorDecorationType;
   private bubbleImportant: vscode.TextEditorDecorationType;
-  private bubbleSuggestion: vscode.TextEditorDecorationType;
   private subscriptions: vscode.Disposable[] = [];
 
   constructor(extensionUri: vscode.Uri) {
@@ -144,11 +141,6 @@ export class FlyDecorator {
       "flycheck.important.background",
       "flycheck.important.border",
       "flycheck.important.overview"
-    );
-    this.blockSuggestion = mkBlock(
-      "flycheck.suggestion.background",
-      "flycheck.suggestion.border",
-      "flycheck.suggestion.overview"
     );
 
     // Gutter icon: one fly per block, first line only. No hoverMessage to avoid
@@ -183,10 +175,6 @@ export class FlyDecorator {
       "flycheck.important.bubble.background",
       "flycheck.important.bubble.foreground"
     );
-    this.bubbleSuggestion = mkBubble(
-      "flycheck.suggestion.bubble.background",
-      "flycheck.suggestion.bubble.foreground"
-    );
 
     this.subscriptions.push(
       findingsStore.onDidChange(() => this.applyAll()),
@@ -206,11 +194,9 @@ export class FlyDecorator {
     const lineCount = editor.document.lineCount;
     const crit: vscode.DecorationOptions[] = [];
     const impo: vscode.DecorationOptions[] = [];
-    const sugg: vscode.DecorationOptions[] = [];
     const gutter: vscode.DecorationOptions[] = [];
     const bubCrit: vscode.DecorationOptions[] = [];
     const bubImpo: vscode.DecorationOptions[] = [];
-    const bubSugg: vscode.DecorationOptions[] = [];
 
     for (const finding of entry?.findings ?? []) {
       const blockRange = toEditorRange(finding.startLine, finding.endLine, lineCount);
@@ -226,12 +212,9 @@ export class FlyDecorator {
       if (finding.severity === "critical") {
         crit.push({ range: blockRange });
         bubCrit.push(bubble);
-      } else if (finding.severity === "important") {
+      } else {
         impo.push({ range: blockRange });
         bubImpo.push(bubble);
-      } else {
-        sugg.push({ range: blockRange });
-        bubSugg.push(bubble);
       }
 
       gutter.push({ range: iconRange });
@@ -239,32 +222,26 @@ export class FlyDecorator {
 
     editor.setDecorations(this.blockCritical, crit);
     editor.setDecorations(this.blockImportant, impo);
-    editor.setDecorations(this.blockSuggestion, sugg);
     editor.setDecorations(this.gutterIcon, gutter);
     editor.setDecorations(this.bubbleCritical, bubCrit);
     editor.setDecorations(this.bubbleImportant, bubImpo);
-    editor.setDecorations(this.bubbleSuggestion, bubSugg);
   }
 
   /** Clears all fly decorations from the given editor. */
   clearDecorations(editor: vscode.TextEditor): void {
     editor.setDecorations(this.blockCritical, []);
     editor.setDecorations(this.blockImportant, []);
-    editor.setDecorations(this.blockSuggestion, []);
     editor.setDecorations(this.gutterIcon, []);
     editor.setDecorations(this.bubbleCritical, []);
     editor.setDecorations(this.bubbleImportant, []);
-    editor.setDecorations(this.bubbleSuggestion, []);
   }
 
   dispose(): void {
     for (const s of this.subscriptions) s.dispose();
     this.blockCritical.dispose();
     this.blockImportant.dispose();
-    this.blockSuggestion.dispose();
     this.gutterIcon.dispose();
     this.bubbleCritical.dispose();
     this.bubbleImportant.dispose();
-    this.bubbleSuggestion.dispose();
   }
 }
