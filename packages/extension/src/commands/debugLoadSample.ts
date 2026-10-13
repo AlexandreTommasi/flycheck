@@ -47,19 +47,22 @@ function buildSamples(fileUri: vscode.Uri): {
   const feedbacks: EducationalFeedback[] = [
     {
       findingId: "sample-001",
-      flySpeech: "Ei! Encontrei uma chave secreta exposta aqui!",
+      flySpeech:
+        "Pousei aqui porque encontrei uma chave de API exposta diretamente no código-fonte.",
       socraticQuestion: "O que acontece se esse arquivo for versionado no GitHub público?",
       suggestedFix: "Use variáveis de ambiente: process.env.API_KEY e adicione ao .gitignore.",
     },
     {
       findingId: "sample-002",
-      flySpeech: "Pousei aqui porque esse input vai direto no SQL!",
+      flySpeech:
+        "Pousei aqui porque o input do usuário vai direto pra query SQL sem parametrização.",
       socraticQuestion: "Como parâmetros preparados previnem SQL injection?",
       suggestedFix: "Use queries parametrizadas: db.query('SELECT ... WHERE id = $1', [id]).",
     },
     {
       findingId: "sample-003",
-      flySpeech: "innerHTML sem sanitização é porta aberta pra XSS.",
+      flySpeech:
+        "Pousei aqui porque innerHTML recebe conteúdo sem sanitização, abrindo porta pra XSS.",
       socraticQuestion: "O que acontece se o conteúdo vier de um usuário mal-intencionado?",
       suggestedFix: "Use textContent para texto puro ou uma biblioteca de sanitização para HTML.",
     },

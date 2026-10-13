@@ -115,6 +115,36 @@
         "id": "flycheck.suggestion.badge",
         "description": "Badge color for files with suggestion FlyCheck findings.",
         "defaults": { "dark": "#4d9aff", "light": "#0066cc", "highContrast": "#4d9aff" }
+      },
+      {
+        "id": "flycheck.critical.bubble.background",
+        "description": "Background of the speech bubble for critical FlyCheck findings.",
+        "defaults": { "dark": "#dc2626", "light": "#b91c1c", "highContrast": "#ff0000" }
+      },
+      {
+        "id": "flycheck.critical.bubble.foreground",
+        "description": "Text color inside the speech bubble for critical FlyCheck findings.",
+        "defaults": { "dark": "#ffffff", "light": "#ffffff", "highContrast": "#ffffff" }
+      },
+      {
+        "id": "flycheck.important.bubble.background",
+        "description": "Background of the speech bubble for important FlyCheck findings.",
+        "defaults": { "dark": "#b45309", "light": "#92400e", "highContrast": "#ffaa00" }
+      },
+      {
+        "id": "flycheck.important.bubble.foreground",
+        "description": "Text color inside the speech bubble for important FlyCheck findings.",
+        "defaults": { "dark": "#ffffff", "light": "#ffffff", "highContrast": "#000000" }
+      },
+      {
+        "id": "flycheck.suggestion.bubble.background",
+        "description": "Background of the speech bubble for suggestion FlyCheck findings.",
+        "defaults": { "dark": "#2563eb", "light": "#1e40af", "highContrast": "#4d9aff" }
+      },
+      {
+        "id": "flycheck.suggestion.bubble.foreground",
+        "description": "Text color inside the speech bubble for suggestion FlyCheck findings.",
+        "defaults": { "dark": "#ffffff", "light": "#ffffff", "highContrast": "#000000" }
       }
     ],
     "menus": {

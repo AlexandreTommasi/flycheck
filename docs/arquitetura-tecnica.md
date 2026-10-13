@@ -235,7 +235,7 @@ limpeza automática ao editar.
 | `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Executa o pipeline completo (`scanWorkspace` → `analyzeProject` → `generateFeedback`). Guard `isScanning` bloqueia segundo clique. Ao final, chama `findingsStore.setResults(allFindings, feedbacks, rootPath)`. Gerencia `flycheck.scanning` via `setContext`. O `runId` é impresso no Output para cruzar com os logs. |
 | `src/commands/clearFindings.ts`           | Registra `flycheck.clearFindings`. Chama `findingsStore.clearAll()`, que dispara `onDidChange` e atualiza `flycheck.emptyState` automaticamente. |
 | `src/commands/debugLoadSample.ts`         | Registra `flycheck.debug.loadSample` (`[dev]`). Carrega 3 achados fictícios (critical, important, suggestion) com feedbacks no arquivo atualmente aberto. Não chama a API. Exige editor ativo. |
-| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — aplica ícone de mosca no gutter, fundo leve e borda à esquerda nos blocos com achados. Três tipos de decoração por severidade (ThemeColor de `contributes.colors`). Reage a mudanças no store e nos editores visíveis. Exporta `toEditorRange` (converte 1-based → 0-based com clamp). |
+| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — 7 tipos de decoração: 3 blocos de fundo (uma por severidade), ícone no gutter (1 tipo) e 3 balões de fala (uma por severidade). O balão usa `after` pseudo-elemento com fundo sólido, texto contrastante e cantos arredondados via `textDecoration` (não é API oficial — isolado na constante `BUBBLE_CSS`). Texto gerado por `buildBalloonText` (primeira frase da flySpeech truncada em 90 caracteres, ou categoria·severidade em português como fallback). Exporta `toEditorRange` e `buildBalloonText`. |
 | `src/decorations/flyFileDecoration.ts`    | `FlyFileDecorationProvider` — implementa `vscode.FileDecorationProvider`. Exibe badge com contagem (máx. "9+") e cor pela severidade máxima do arquivo na árvore do Explorer. Propaga para pastas pai via `propagate: true`. |
 | `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Scaffold; será conectado ao store em sprint futura. |
 | `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` `flycheck.findingsView`. Retorna lista vazia; será conectado ao store em sprint futura. |
@@ -243,7 +243,7 @@ limpeza automática ao editar.
 | `assets/icon.svg`                         | Ícone da extensão na barra de atividade (a mosca com `fill="currentColor"`). |
 | `media/fly-light.svg` / `fly-dark.svg`    | Ícones 16 px do botão `scanWorkspace` na view/title (#424242 / #C5C5C5). |
 | `.vscode/launch.json`                     | Configuração F5 para rodar a extensão em `ExtensionMode.Development`. |
-| `package.json`                            | Manifesto VSCode. Define 3 blocos de `viewsWelcome` (vazio, analisando, com achados — todos com seção dev embutida), `menus.commandPalette` (oculta `debug.loadSample` em produção), os três comandos, 12 tokens de cor (`contributes.colors`) e configuração BYOK. |
+| `package.json`                            | Manifesto VSCode. Define 3 blocos de `viewsWelcome`, `menus.commandPalette`, os três comandos, 18 tokens de cor (`contributes.colors` — 12 para blocos/badges/ruler e 6 para balões de fala: `*.bubble.background` e `*.bubble.foreground` por severidade, sobrescrevíveis no `settings.json`) e configuração BYOK. |
 
 ### Estados da sidebar (`viewsWelcome`)
 
