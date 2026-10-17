@@ -44,16 +44,20 @@ Software, INATEL).
   `--only-triage`, `--no-feedback`, `--max-findings N`, `--yes`; prompt do
   Feedback envia só o bloco relevante (não o arquivo inteiro) com numeração
   de linha; prompt caching no sistema de prompt do Feedback (~1150 tokens).
-  Total core: **160 testes** passando (11 arquivos). **51 testes** na extensão (9 arquivos).
+  Total core: **160 testes** passando (11 arquivos). **68 testes** na extensão (12 arquivos).
+  Total do monorepo: **228 testes**.
 - ✅ **Integração com o VSCode** implementada (não validada em produção): o
   comando `FlyCheck: Analisar código` conecta o pipeline completo e imprime
-  os achados com feedback no painel Output. Indicadores visuais
+  os achados com feedback no painel Output. Indicadores visuais e interativos
   implementados: bloco de destaque por severidade (`critical`/`important`),
-  ícone de mosca na calha, balão de fala na primeira linha do bloco, badge
-  com contagem de achados no Explorer, limpeza automática ao editar o
-  arquivo, comando `FlyCheck: Limpar achados`, comando de desenvolvimento
+  ícone de mosca na calha, balão de fala na primeira linha do bloco, CodeLens
+  clicável (`🪰 FlyCheck: ver explicação da mosca`), lista hierárquica de
+  achados na sidebar (`FindingsTreeProvider`), painel Webview de feedback
+  educativo (`FeedbackPanel` com fala da mosca, reflexão socrática e sugestão
+  didática), badge com contagem de achados no Explorer, limpeza automática ao
+  editar o arquivo, comando `FlyCheck: Limpar achados`, comando de desenvolvimento
   `FlyCheck: Mostrar achados de exemplo [dev]`. Ainda em desenvolvimento:
-  lista de achados na sidebar e painel de explicação didática.
+  painel Problems (Diagnostics).
 
 ## Como funciona (pipeline de agentes)
 

@@ -184,8 +184,9 @@ testar a mosca e os badges no F5 sem depender do pipeline completo.
 | Componente                    | Arquivo                                         | Estado |
 | ----------------------------- | ----------------------------------------------- | ------ |
 | Decorações (mosca no código)  | `src/decorations/flyDecorator.ts`               | ✅ implementado |
+| CodeLens (clique na mosca)    | `src/decorations/flyCodeLens.ts`                | ✅ implementado |
 | Badge na árvore de arquivos   | `src/decorations/flyFileDecoration.ts`          | ✅ implementado |
 | Store centralizado            | `src/store/findingsStore.ts`                    | ✅ implementado |
+| Sidebar / TreeView            | `src/sidebar/findingsTreeProvider.ts`           | ✅ implementado |
+| Webview (explicação didática) | `src/webview/feedbackPanel.ts`                  | ✅ implementado |
 | Painel de diagnósticos        | `src/diagnostics/findingsDiagnostics.ts`        | 🚧 scaffold (sprint futura) |
-| Sidebar / TreeView            | `src/sidebar/findingsTreeProvider.ts`           | 🚧 scaffold (sprint futura) |
-| Webview (explicação didática) | `src/webview/feedbackPanel.ts`                  | 🚧 scaffold (sprint futura) |

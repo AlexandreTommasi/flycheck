@@ -235,11 +235,13 @@ limpeza automática ao editar.
 | `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Executa o pipeline completo: `scanWorkspace` → `analyzeProject` → `postProcessFindings` (filtro defensivo + dedup por linha) → `generateFeedback`. Guard `isScanning` bloqueia segundo clique. Se `discardedTotal > 0`, imprime no Output a contagem e as categorias descartadas. Ao final, chama `findingsStore.setResults(allFindings, feedbacks, rootPath)`. Gerencia `flycheck.scanning` via `setContext`. O `runId` é impresso no Output para cruzar com os logs. |
 | `src/commands/clearFindings.ts`           | Registra `flycheck.clearFindings`. Chama `findingsStore.clearAll()`, que dispara `onDidChange` e atualiza `flycheck.emptyState` automaticamente. |
 | `src/commands/debugLoadSample.ts`         | Registra `flycheck.debug.loadSample` (`[dev]`). Carrega 3 achados fictícios (critical, important, important) com feedbacks no arquivo atualmente aberto. Não chama a API. Exige editor ativo. |
+| `src/commands/showFeedback.ts`           | Registra `flycheck.showFeedback`. Abre e seleciona o trecho de código correspondente no editor e abre/atualiza o painel WebView `FeedbackPanel`. |
 | `src/decorations/flyDecorator.ts`         | `FlyDecorator` — 7 tipos de decoração: 3 blocos de fundo (uma por severidade), ícone no gutter (1 tipo) e 3 balões de fala (uma por severidade). O balão usa `after` pseudo-elemento com fundo sólido, texto contrastante e cantos arredondados via `textDecoration` (não é API oficial — isolado na constante `BUBBLE_CSS`). Texto gerado por `buildBalloonText` (primeira frase da flySpeech truncada em 90 caracteres, ou categoria·severidade em português como fallback). Exporta `toEditorRange` e `buildBalloonText`. |
+| `src/decorations/flyCodeLens.ts`          | `FlyCodeLensProvider` — implementa `vscode.CodeLensProvider`. Posiciona um CodeLens clicável ("🪰 FlyCheck: ver explicação da mosca") na primeira linha de cada bloco com achado, disparando `flycheck.showFeedback`. Reage ao store. |
 | `src/decorations/flyFileDecoration.ts`    | `FlyFileDecorationProvider` — implementa `vscode.FileDecorationProvider`. Exibe badge com contagem (máx. "9+") e cor pela severidade máxima do arquivo na árvore do Explorer. Propaga para pastas pai via `propagate: true`. |
 | `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Scaffold; será conectado ao store em sprint futura. |
-| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` `flycheck.findingsView`. Retorna lista vazia; será conectado ao store em sprint futura. |
-| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — scaffold para o painel WebView de feedback educativo. Singleton: só uma instância aberta por vez. |
+| `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` `flycheck.findingsView`. Implementa árvore em dois níveis (arquivos na raiz e achados como filhos), conectado ao `findingsStore`. Cada achado traz severidade, tooltip com `flySpeech` e clique que abre o código e o painel de feedback. |
+| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — painel WebView lateral com feedback educativo do FlyCheck. Singleton com suporte a `update`. Renderiza a fala da mosca (`flySpeech`), pergunta socrática (`socraticQuestion`), sugestão didática (`suggestedFix`) e botão para navegar até a linha no editor. |
 | `assets/icon.svg`                         | Ícone da extensão na barra de atividade (a mosca com `fill="currentColor"`). |
 | `media/fly-light.svg` / `fly-dark.svg`    | Ícones 16 px do botão `scanWorkspace` na view/title (#424242 / #C5C5C5). |
 | `.vscode/launch.json`                     | Configuração F5 para rodar a extensão em `ExtensionMode.Development`. |
@@ -323,11 +325,12 @@ allFindings + feedbacks → findingsStore.setResults(findings, feedbacks, rootPa
                    │
                    ▼ onDidChange (evento)
   ├── FlyDecorator          → ícone de mosca + fundo colorido nos blocos do editor
+  ├── FlyCodeLensProvider   → CodeLens ("🪰 FlyCheck: ver explicação da mosca")
   ├── FlyFileDecorationProvider → badge de contagem na árvore de arquivos do Explorer
+  ├── FindingsTreeProvider  → sidebar com lista hierárquica
+  ├── FeedbackPanel (Webview) → painel com a fala da mosca, pergunta socrática e fix
   └── (futuramente)
-       ├── FindingsDiagnostics → painel Problems + sublinhados ondulados
-       ├── FindingsTreeProvider → sidebar com lista hierárquica
-       └── FeedbackPanel       → explicação didática (webview)
+       └── FindingsDiagnostics → painel Problems + sublinhados ondulados
 
 Edição de arquivo → onDidChangeTextDocument → findingsStore.clearFile(uri)
                                               → mosca e badge somem imediatamente
