@@ -2,8 +2,10 @@ import * as vscode from "vscode";
 import { registerScanWorkspaceCommand } from "./commands/scanWorkspace";
 import { registerClearFindingsCommand } from "./commands/clearFindings";
 import { registerDebugLoadSampleCommand } from "./commands/debugLoadSample";
+import { registerShowFeedbackCommand } from "./commands/showFeedback";
 import { FlyDecorator } from "./decorations/flyDecorator";
 import { FlyFileDecorationProvider } from "./decorations/flyFileDecoration";
+import { FlyCodeLensProvider } from "./decorations/flyCodeLens";
 import { FindingsDiagnostics } from "./diagnostics/findingsDiagnostics";
 import { FindingsTreeProvider } from "./sidebar/findingsTreeProvider";
 import { findingsStore } from "./store/findingsStore";
@@ -35,7 +37,8 @@ export function activate(context: vscode.ExtensionContext): void {
   // 1. Sidebar tree view
   const findingsTreeProvider = new FindingsTreeProvider();
   context.subscriptions.push(
-    vscode.window.registerTreeDataProvider("flycheck.findingsView", findingsTreeProvider)
+    vscode.window.registerTreeDataProvider("flycheck.findingsView", findingsTreeProvider),
+    findingsTreeProvider
   );
 
   // 2. Problems panel / file badges
@@ -52,7 +55,14 @@ export function activate(context: vscode.ExtensionContext): void {
   const fileDecoProv = new FlyFileDecorationProvider();
   context.subscriptions.push(vscode.window.registerFileDecorationProvider(fileDecoProv));
 
-  // 5. Clear stale findings when the user edits a file
+  // 5. CodeLens (clickable fly above problem blocks)
+  const codeLensProvider = new FlyCodeLensProvider();
+  context.subscriptions.push(
+    vscode.languages.registerCodeLensProvider({ scheme: "file" }, codeLensProvider),
+    codeLensProvider
+  );
+
+  // 6. Clear stale findings when the user edits a file
   //    (line numbers become outdated on any modification)
   let staleWarningShown = false;
   context.subscriptions.push(
@@ -69,10 +79,11 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
-  // 6. Commands
+  // 7. Commands
   context.subscriptions.push(registerScanWorkspaceCommand(context));
   context.subscriptions.push(registerClearFindingsCommand());
   context.subscriptions.push(registerDebugLoadSampleCommand());
+  context.subscriptions.push(registerShowFeedbackCommand(context));
 }
 
 export function deactivate(): void {}

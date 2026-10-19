@@ -36,6 +36,11 @@
         "command": "flycheck.debug.loadSample",
         "title": "FlyCheck: Mostrar achados de exemplo [dev]",
         "category": "FlyCheck"
+      },
+      {
+        "command": "flycheck.showFeedback",
+        "title": "FlyCheck: Ver feedback educativo",
+        "category": "FlyCheck"
       }
     ],
     "viewsContainers": {

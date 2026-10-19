@@ -35,14 +35,55 @@ export class Range {
   }
 }
 
+export class Selection extends Range {
+  readonly anchor: Position;
+  readonly active: Position;
+  constructor(anchor: Position, active: Position) {
+    super(anchor.line, anchor.character, active.line, active.character);
+    this.anchor = anchor;
+    this.active = active;
+  }
+}
+
+export enum TextEditorRevealType {
+  Default = 0,
+  InCenter = 1,
+  InCenterIfOutsideViewport = 2,
+  AtTop = 3,
+}
+
 export class ThemeColor {
   constructor(public id: string) {}
 }
 
+export class ThemeIcon {
+  static readonly File = new ThemeIcon("file");
+  constructor(
+    public readonly id: string,
+    public readonly color?: ThemeColor
+  ) {}
+}
+
+import type * as vscodeActual from "vscode";
+
 export class TreeItem {
+  public description?: string | boolean;
+  public tooltip?: string | vscodeActual.MarkdownString;
+  public iconPath?: vscodeActual.TreeItem["iconPath"];
+  public command?: vscodeActual.Command;
+  public contextValue?: string;
+  public resourceUri?: vscodeActual.Uri;
+
   constructor(
     public label: string,
     public collapsibleState?: number
+  ) {}
+}
+
+export class CodeLens {
+  constructor(
+    public range: Range,
+    public command?: { title: string; command: string; arguments?: unknown[] }
   ) {}
 }
 
@@ -131,8 +172,14 @@ export const window = {
     reveal: vi.fn(),
     dispose: vi.fn(),
     onDidDispose: vi.fn(),
-    webview: { html: "", onDidReceiveMessage: vi.fn() },
+    webview: {
+      html: "",
+      onDidReceiveMessage: vi.fn(),
+      postMessage: vi.fn(),
+      asWebviewUri: vi.fn((uri: unknown) => uri),
+    },
   })),
+  showTextDocument: vi.fn(),
   activeTextEditor: undefined as unknown,
   visibleTextEditors: [] as unknown[],
   onDidChangeActiveTextEditor: vi.fn((_cb: (e: unknown) => unknown) => ({ dispose: vi.fn() })),
@@ -157,4 +204,7 @@ export const commands = {
 
 export const languages = {
   createDiagnosticCollection: vi.fn(() => mockDiagnosticCollection),
+  registerCodeLensProvider: vi.fn((_selector: unknown, _provider: unknown) => ({
+    dispose: vi.fn(),
+  })),
 };
