@@ -1,0 +1,1946 @@
+{
+  "runs": 5,
+  "strict": {
+    "aggregated": {
+      "runs": 5,
+      "metrics": {
+        "tp": {
+          "mean": 6.2,
+          "stddev": 0.7483314773547882
+        },
+        "fp": {
+          "mean": 12.2,
+          "stddev": 2.315167380558045
+        },
+        "fn": {
+          "mean": 3.8,
+          "stddev": 0.7483314773547882
+        },
+        "precision": {
+          "mean": 0.3421775025799793,
+          "stddev": 0.05908817047748816
+        },
+        "recall": {
+          "mean": 0.6199999999999999,
+          "stddev": 0.07483314773547882
+        },
+        "triageTp": {
+          "mean": 5,
+          "stddev": 0
+        },
+        "triageFp": {
+          "mean": 0,
+          "stddev": 0
+        },
+        "triageFn": {
+          "mean": 0,
+          "stddev": 0
+        },
+        "triagePrecision": {
+          "mean": 1,
+          "stddev": 0
+        },
+        "triageRecall": {
+          "mean": 1,
+          "stddev": 0
+        },
+        "analysisTp": {
+          "mean": 1.2,
+          "stddev": 0.7483314773547883
+        },
+        "analysisFp": {
+          "mean": 12.2,
+          "stddev": 2.315167380558045
+        },
+        "analysisFn": {
+          "mean": 3.8,
+          "stddev": 0.7483314773547882
+        },
+        "analysisPrecision": {
+          "mean": 0.09261904761904763,
+          "stddev": 0.05588090672995072
+        },
+        "analysisRecall": {
+          "mean": 0.24000000000000005,
+          "stddev": 0.14966629547095767
+        },
+        "fpInSafeRegion": {
+          "mean": 4.2,
+          "stddev": 0.7483314773547882
+        },
+        "feedbacksGenerated": {
+          "mean": 17.8,
+          "stddev": 2.481934729198171
+        },
+        "totalCostUsd": {
+          "mean": 0.1155424,
+          "stddev": 0.008885219943254077
+        },
+        "durationMs": {
+          "mean": 66421.6,
+          "stddev": 3356.794280262048
+        }
+      },
+      "vulnDetectionRate": {
+        "vuln-001": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-002": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-003": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-004": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-005": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-006": {
+          "found": 0,
+          "total": 5,
+          "rate": 0
+        },
+        "vuln-007": {
+          "found": 1,
+          "total": 5,
+          "rate": 0.2
+        },
+        "vuln-008": {
+          "found": 1,
+          "total": 5,
+          "rate": 0.2
+        },
+        "vuln-009": {
+          "found": 4,
+          "total": 5,
+          "rate": 0.8
+        },
+        "vuln-010": {
+          "found": 0,
+          "total": 5,
+          "rate": 0
+        }
+      },
+      "perRunFalseNegatives": [
+        [
+          "vuln-006",
+          "vuln-007",
+          "vuln-008",
+          "vuln-010"
+        ],
+        [
+          "vuln-006",
+          "vuln-007",
+          "vuln-008",
+          "vuln-010"
+        ],
+        [
+          "vuln-006",
+          "vuln-007",
+          "vuln-010"
+        ],
+        [
+          "vuln-006",
+          "vuln-007",
+          "vuln-008",
+          "vuln-009",
+          "vuln-010"
+        ],
+        [
+          "vuln-006",
+          "vuln-008",
+          "vuln-010"
+        ]
+      ],
+      "perRunFindingsPerFile": [
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 3,
+          "utils/formula-eval.js": 3,
+          "routes/files.js": 2,
+          "routes/tasks.js": 2,
+          "routes/users.js": 2
+        },
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 1,
+          "utils/formula-eval.js": 2,
+          "routes/files.js": 2,
+          "routes/tasks.js": 1,
+          "routes/users.js": 2
+        },
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 1,
+          "utils/formula-eval.js": 2,
+          "config.js": 1,
+          "routes/files.js": 2,
+          "routes/tasks.js": 2,
+          "routes/users.js": 2
+        },
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 4,
+          "utils/dom-helper.js": 2,
+          "utils/formula-eval.js": 3,
+          "config.js": 1,
+          "routes/files.js": 1,
+          "routes/tasks.js": 3,
+          "routes/users.js": 2
+        },
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 4,
+          "utils/dom-helper.js": 3,
+          "utils/formula-eval.js": 2,
+          "config.js": 1,
+          "routes/files.js": 1,
+          "routes/tasks.js": 4,
+          "routes/users.js": 2
+        }
+      ],
+      "perRunDiscardedByCategory": [
+        {
+          "missing-validation": 2,
+          "missing-timeout-protection": 1,
+          "missing-input-validation": 2,
+          "missing-duplicate-check": 1
+        },
+        {
+          "missing-validation": 4,
+          "incomplete-operation-coverage": 1,
+          "missing-error-handling": 2,
+          "missing-input-validation": 1,
+          "missing-response-validation": 1
+        },
+        {
+          "missing-validation": 5,
+          "missing-input-validation": 1,
+          "unhandled-database-error": 1,
+          "missing-response-header": 1
+        },
+        {
+          "missing-validation": 3,
+          "missing-input-validation": 3,
+          "missing-path-traversal-check": 1,
+          "incomplete-path-traversal-check": 1
+        },
+        {
+          "missing-validation": 2,
+          "unhandled-error": 1,
+          "missing-error-handling": 2,
+          "missing-input-validation": 1,
+          "incomplete-path-validation": 1,
+          "incomplete-operation-handling": 1
+        }
+      ]
+    }
+  },
+  "location": {
+    "aggregated": {
+      "runs": 5,
+      "metrics": {
+        "tp": {
+          "mean": 10,
+          "stddev": 0
+        },
+        "fp": {
+          "mean": 8.4,
+          "stddev": 2.1540659228538015
+        },
+        "fn": {
+          "mean": 0,
+          "stddev": 0
+        },
+        "precision": {
+          "mean": 0.5514816452896948,
+          "stddev": 0.0686598282794171
+        },
+        "recall": {
+          "mean": 1,
+          "stddev": 0
+        },
+        "triageTp": {
+          "mean": 5,
+          "stddev": 0
+        },
+        "triageFp": {
+          "mean": 0,
+          "stddev": 0
+        },
+        "triageFn": {
+          "mean": 0,
+          "stddev": 0
+        },
+        "triagePrecision": {
+          "mean": 1,
+          "stddev": 0
+        },
+        "triageRecall": {
+          "mean": 1,
+          "stddev": 0
+        },
+        "analysisTp": {
+          "mean": 5,
+          "stddev": 0
+        },
+        "analysisFp": {
+          "mean": 8.4,
+          "stddev": 2.1540659228538015
+        },
+        "analysisFn": {
+          "mean": 0,
+          "stddev": 0
+        },
+        "analysisPrecision": {
+          "mean": 0.38392857142857145,
+          "stddev": 0.06771078619314226
+        },
+        "analysisRecall": {
+          "mean": 1,
+          "stddev": 0
+        },
+        "fpInSafeRegion": {
+          "mean": 4.2,
+          "stddev": 0.7483314773547882
+        },
+        "feedbacksGenerated": {
+          "mean": 17.8,
+          "stddev": 2.481934729198171
+        },
+        "totalCostUsd": {
+          "mean": 0.1155424,
+          "stddev": 0.008885219943254077
+        },
+        "durationMs": {
+          "mean": 66421.6,
+          "stddev": 3356.794280262048
+        }
+      },
+      "vulnDetectionRate": {
+        "vuln-001": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-002": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-003": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-004": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-005": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-006": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-007": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-008": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-009": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        },
+        "vuln-010": {
+          "found": 5,
+          "total": 5,
+          "rate": 1
+        }
+      },
+      "perRunFalseNegatives": [
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "perRunFindingsPerFile": [
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 3,
+          "utils/formula-eval.js": 3,
+          "routes/files.js": 2,
+          "routes/tasks.js": 2,
+          "routes/users.js": 2
+        },
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 1,
+          "utils/formula-eval.js": 2,
+          "routes/files.js": 2,
+          "routes/tasks.js": 1,
+          "routes/users.js": 2
+        },
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 1,
+          "utils/formula-eval.js": 2,
+          "config.js": 1,
+          "routes/files.js": 2,
+          "routes/tasks.js": 2,
+          "routes/users.js": 2
+        },
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 4,
+          "utils/dom-helper.js": 2,
+          "utils/formula-eval.js": 3,
+          "config.js": 1,
+          "routes/files.js": 1,
+          "routes/tasks.js": 3,
+          "routes/users.js": 2
+        },
+        {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 4,
+          "utils/dom-helper.js": 3,
+          "utils/formula-eval.js": 2,
+          "config.js": 1,
+          "routes/files.js": 1,
+          "routes/tasks.js": 4,
+          "routes/users.js": 2
+        }
+      ],
+      "perRunDiscardedByCategory": [
+        {
+          "missing-validation": 2,
+          "missing-timeout-protection": 1,
+          "missing-input-validation": 2,
+          "missing-duplicate-check": 1
+        },
+        {
+          "missing-validation": 4,
+          "incomplete-operation-coverage": 1,
+          "missing-error-handling": 2,
+          "missing-input-validation": 1,
+          "missing-response-validation": 1
+        },
+        {
+          "missing-validation": 5,
+          "missing-input-validation": 1,
+          "unhandled-database-error": 1,
+          "missing-response-header": 1
+        },
+        {
+          "missing-validation": 3,
+          "missing-input-validation": 3,
+          "missing-path-traversal-check": 1,
+          "incomplete-path-traversal-check": 1
+        },
+        {
+          "missing-validation": 2,
+          "unhandled-error": 1,
+          "missing-error-handling": 2,
+          "missing-input-validation": 1,
+          "incomplete-path-validation": 1,
+          "incomplete-operation-handling": 1
+        }
+      ]
+    }
+  },
+  "perRun": [
+    {
+      "run": 1,
+      "strict": {
+        "tp": 6,
+        "fp": 13,
+        "fn": 4,
+        "precision": 0.3157894736842105,
+        "recall": 0.6,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 1,
+        "analysisFp": 13,
+        "analysisFn": 4,
+        "analysisPrecision": 0.07142857142857142,
+        "analysisRecall": 0.2,
+        "fpInSafeRegion": 4,
+        "falseNegativeIds": [
+          "vuln-006",
+          "vuln-007",
+          "vuln-008",
+          "vuln-010"
+        ],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 3,
+          "utils/formula-eval.js": 3,
+          "routes/files.js": 2,
+          "routes/tasks.js": 2,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 19,
+        "discardedByCategory": {
+          "missing-validation": 2,
+          "missing-timeout-protection": 1,
+          "missing-input-validation": 2,
+          "missing-duplicate-check": 1
+        },
+        "totalCostUsd": 0.116921,
+        "durationMs": 68489
+      },
+      "location": {
+        "tp": 10,
+        "fp": 9,
+        "fn": 0,
+        "precision": 0.5263157894736842,
+        "recall": 1,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 5,
+        "analysisFp": 9,
+        "analysisFn": 0,
+        "analysisPrecision": 0.35714285714285715,
+        "analysisRecall": 1,
+        "fpInSafeRegion": 4,
+        "falseNegativeIds": [],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 3,
+          "utils/formula-eval.js": 3,
+          "routes/files.js": 2,
+          "routes/tasks.js": 2,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 19,
+        "discardedByCategory": {
+          "missing-validation": 2,
+          "missing-timeout-protection": 1,
+          "missing-input-validation": 2,
+          "missing-duplicate-check": 1
+        },
+        "totalCostUsd": 0.116921,
+        "durationMs": 68489
+      },
+      "findings": [
+        {
+          "file": "db.js",
+          "startLine": 4,
+          "endLine": 4,
+          "severity": "critical",
+          "category": "exposed-secret",
+          "origin": "triage",
+          "technicalDescription": "found slack token: xoxb-123456789012-123456789012-AbCdEfGhIjKlMnOpQrStUvWx",
+          "matchedStrict": "vuln-001",
+          "matchedLocation": "vuln-001"
+        },
+        {
+          "file": "db.js",
+          "startLine": 14,
+          "endLine": 22,
+          "severity": "important",
+          "category": "async-reentrancy-resource-leak",
+          "origin": "analysis",
+          "technicalDescription": "The query function does not use a connection pool in a way that prevents async reentrancy issues. If query() is called multiple times concurrently (which is normal for a web server), and one call enters the try block, acquires a client, and then awaits client.query(), it relinquishes control. If another call to query() begins before the first releases its client, both calls will hold separate clients simultaneously. However, the more critical issue is that if query() is awaited and then the caller abandons the promise (e.g., HTTP request times out, async operation is cancelled), the client may never be released because the finally block only runs when the promise chain completes. In a high-concurrency scenario with network delays or timeouts, this can exhaust the connection pool, causing all subsequent queries to hang indefinitely, effectively crashing the application's database access.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 11,
+          "endLine": 15,
+          "severity": "important",
+          "category": "insecure-session-config",
+          "origin": "analysis",
+          "technicalDescription": "The session configuration does not specify a 'store' property, which means express-session defaults to using MemoryStore. MemoryStore is not designed for production and has critical issues: sessions are lost on every server restart (causing all users to be logged out), and there is no built-in memory cleanup, leading to unbounded memory growth as sessions accumulate. For an educational tool where users are actively working, server restarts are common and this causes data loss. Additionally, this is a well-known incorrect pattern that beginners copying this code would perpetuate.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 20,
+          "endLine": 24,
+          "severity": "important",
+          "category": "tls-disabled",
+          "origin": "triage",
+          "technicalDescription": "TLS disabled via rejectUnauthorized: false — connections without certificate validation",
+          "matchedStrict": "vuln-002",
+          "matchedLocation": "vuln-002"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 13,
+          "endLine": 16,
+          "severity": "critical",
+          "category": "sql-injection",
+          "origin": "triage",
+          "technicalDescription": "String concatenation in SQL query — use named parameters or prepared statements",
+          "matchedStrict": "vuln-003",
+          "matchedLocation": "vuln-003"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 21,
+          "endLine": 23,
+          "severity": "important",
+          "category": "plaintext-password-comparison",
+          "origin": "analysis",
+          "technicalDescription": "The login endpoint compares the user-submitted password directly against `user.password` using strict equality (line 21: `if (user.password !== password)`). This assumes passwords are stored in plaintext in the database. This is a critical security vulnerability: (1) if the database is compromised, all user passwords are immediately exposed; (2) the comparison leaks password equality via timing attacks; (3) plaintext password storage violates all password security best practices. An attacker who gains database access has immediate access to all user credentials. The correct approach is to store bcrypt, scrypt, or Argon2 hashes and use a constant-time comparison function.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-006"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 29,
+          "endLine": 36,
+          "severity": "important",
+          "category": "plaintext-password-storage",
+          "origin": "analysis",
+          "technicalDescription": "The register endpoint (lines 29-36) stores the user-submitted password directly into the database with `INSERT INTO users (username, password) VALUES ($1, $2), [username, password]` (lines 31-34). No hashing or encryption is applied before storage. This means all user passwords are stored in plaintext, creating an immediate risk: if the database is ever compromised or accessed by a malicious insider, all user credentials are exposed. An attacker can then use these passwords to compromise the same users across other services (credential stuffing). Passwords must be hashed with bcrypt, scrypt, or Argon2 before insertion.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-007"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "important",
+          "category": "unsafe-innerHTML",
+          "origin": "triage",
+          "technicalDescription": "Assignment to innerHTML with non-literal value — XSS risk",
+          "matchedStrict": "vuln-004",
+          "matchedLocation": "vuln-004"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 15,
+          "endLine": 17,
+          "severity": "important",
+          "category": "dangerous-logic",
+          "origin": "analysis",
+          "technicalDescription": "The `renderError` function uses `textContent` assignment to display error messages (line 16), which is correct for avoiding XSS. However, the function completely overwrites the container's content with `container.textContent = errorMsg`. If the container previously held meaningful content (such as a partially rendered task list or UI elements), this line silently destroys it without warning. This creates a silent correctness failure: a caller might expect the error message to be appended or inserted into a dedicated error area, but instead all prior content is lost. For a beginner programmer using this utility, this is a dangerous trap that will cause confusing, hard-to-debug UI behavior.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 19,
+          "endLine": 21,
+          "severity": "important",
+          "category": "dangerous-logic",
+          "origin": "analysis",
+          "technicalDescription": "The `clearList` function uses `innerHTML = ''` to clear the container's content. This is the correct approach for clearing HTML, and it avoids XSS because the assigned value is a literal empty string. However, the function does not check whether the container is a valid DOM element. If a caller passes `null`, `undefined`, or a non-DOM object, line 20 will throw an error ('Cannot set property innerHTML of null' or similar). Like `renderTaskItem`, this produces an unhelpful error for a beginner programmer.",
+          "matchedStrict": "safe-003",
+          "matchedLocation": "safe-003"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "analysis",
+          "technicalDescription": "Line 8 uses eval() to compute Math.PI, which executes arbitrary code at module load time. Although the literal string 'Math.PI' appears safe, this pattern normalizes the use of eval and sets a dangerous precedent for beginners. More critically, if PI were ever reassigned (e.g., PI = eval(untrusted_input)), the exploit would be immediate. For an educational tool aimed at beginners, this teaches incorrect patterns. An attacker with module-load-time code injection can execute arbitrary code. The risk is compounded because PI is exported, and beginners may copy this pattern into their own code.",
+          "matchedStrict": "safe-001",
+          "matchedLocation": "safe-001"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 11,
+          "endLine": 11,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "triage",
+          "technicalDescription": "Use of eval() with dynamic expression — allows arbitrary code execution",
+          "matchedStrict": "vuln-005",
+          "matchedLocation": "vuln-005"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 14,
+          "endLine": 18,
+          "severity": "important",
+          "category": "incorrect-error-type",
+          "origin": "analysis",
+          "technicalDescription": "The applyOperation function throws a generic Error when an operation name is not found. While the error is raised, in an educational context this teaches incorrect error handling. More concretely, the error message concatenation on line 16 will silently produce misleading output if opName is an object or other non-string type (e.g., 'Unknown operation: [object Object]'), making debugging harder for beginners. However, the primary issue is that if a caller catches all errors indiscriminately or logs errors without inspection, they will see a generic message that does not clearly separate a programming error (invalid opName passed by the caller) from a legitimate unknown operation. For beginners, this can hide the source of logic errors in their formulas.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "routes/files.js",
+          "startLine": 9,
+          "endLine": 16,
+          "severity": "important",
+          "category": "path-check-race",
+          "origin": "analysis",
+          "technicalDescription": "The /thumbnail endpoint validates the path at line 12 using startsWith(), but does not prevent the case where safePath does not exist or is not a file (it could be a directory, symlink, or other special file). Additionally, res.sendFile() at line 15 will send the file without checking MIME type, Content-Length limits, or whether the file is actually safe to serve. If an attacker can control the file system (e.g., creates a symlink to a sensitive file), the path check at line 12 could be bypassed. Even without attacker file system control, a legitimate directory in UPLOADS_DIR would be served, which may expose directory listings or sensitive metadata.",
+          "matchedStrict": "safe-007",
+          "matchedLocation": "safe-007"
+        },
+        {
+          "file": "routes/files.js",
+          "startLine": 18,
+          "endLine": 25,
+          "severity": "important",
+          "category": "path-traversal",
+          "origin": "analysis",
+          "technicalDescription": "The /download endpoint reads a file from disk based on req.query.file without any path sanitization. Unlike the /thumbnail endpoint which uses path.basename() to strip directory components, this code passes req.query.file directly to path.join(UPLOADS_DIR, fileName). An attacker can supply fileName='../../../etc/passwd' (or similar traversal sequences), which path.join() will normalize to escape the UPLOADS_DIR. For example, path.join('/app/uploads', '../../etc/passwd') resolves to '/app/etc/passwd', allowing arbitrary file read from the system. This enables unauthorized access to sensitive files outside the intended uploads directory.",
+          "matchedStrict": "vuln-009",
+          "matchedLocation": "vuln-009"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 10,
+          "endLine": 13,
+          "severity": "important",
+          "category": "missing-session-validation",
+          "origin": "analysis",
+          "technicalDescription": "The GET / endpoint accesses req.session.userId without checking if the session exists or if userId is defined. If a user makes a request without a valid session or with a missing userId, the code will pass undefined to db.query(), which may query all tasks or fail silently depending on the database driver's behavior. No authentication check guards this endpoint.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "missing-authorization-check",
+          "origin": "analysis",
+          "technicalDescription": "The GET /:id endpoint retrieves a task by ID without verifying that the task belongs to the logged-in user. An attacker can call GET /tasks/123 to view any task in the database, regardless of ownership. For example, an attacker can enumerate task IDs and access tasks belonging to other users. The delete endpoint (line 31-35) correctly checks ownership with 'AND user_id = $2', but the GET/:id endpoint does not perform this check, creating a data exposure vulnerability.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-008"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 6,
+          "endLine": 13,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The `/profile` endpoint (line 6) uses `req.session.userId` directly without verifying that the session exists or that the user is authenticated. If a request arrives without an authenticated session, `req.session` may be undefined or `req.session.userId` may be undefined, causing the db.query to execute with `[undefined]` as the parameter. This allows an unauthenticated attacker to query the database and potentially retrieve user records. Additionally, there is no middleware protecting this route to enforce authentication before the handler runs.",
+          "matchedStrict": "safe-008",
+          "matchedLocation": "safe-008"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The `/me` endpoint (line 15) uses `req.session.userId` directly without verifying that the session exists or that the user is authenticated. If a request arrives without an authenticated session, `req.session` may be undefined or `req.session.userId` may be undefined, causing the db.query to execute with `[undefined]` as the parameter. This allows an unauthenticated attacker to query the database and potentially retrieve user records. Additionally, there is no middleware protecting this route to enforce authentication before the handler runs.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-010"
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "strict": {
+        "tp": 6,
+        "fp": 9,
+        "fn": 4,
+        "precision": 0.4,
+        "recall": 0.6,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 1,
+        "analysisFp": 9,
+        "analysisFn": 4,
+        "analysisPrecision": 0.1,
+        "analysisRecall": 0.2,
+        "fpInSafeRegion": 3,
+        "falseNegativeIds": [
+          "vuln-006",
+          "vuln-007",
+          "vuln-008",
+          "vuln-010"
+        ],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 1,
+          "utils/formula-eval.js": 2,
+          "routes/files.js": 2,
+          "routes/tasks.js": 1,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 14,
+        "discardedByCategory": {
+          "missing-validation": 4,
+          "incomplete-operation-coverage": 1,
+          "missing-error-handling": 2,
+          "missing-input-validation": 1,
+          "missing-response-validation": 1
+        },
+        "totalCostUsd": 0.100469,
+        "durationMs": 61201
+      },
+      "location": {
+        "tp": 10,
+        "fp": 5,
+        "fn": 0,
+        "precision": 0.6666666666666666,
+        "recall": 1,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 5,
+        "analysisFp": 5,
+        "analysisFn": 0,
+        "analysisPrecision": 0.5,
+        "analysisRecall": 1,
+        "fpInSafeRegion": 3,
+        "falseNegativeIds": [],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 1,
+          "utils/formula-eval.js": 2,
+          "routes/files.js": 2,
+          "routes/tasks.js": 1,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 14,
+        "discardedByCategory": {
+          "missing-validation": 4,
+          "incomplete-operation-coverage": 1,
+          "missing-error-handling": 2,
+          "missing-input-validation": 1,
+          "missing-response-validation": 1
+        },
+        "totalCostUsd": 0.100469,
+        "durationMs": 61201
+      },
+      "findings": [
+        {
+          "file": "db.js",
+          "startLine": 4,
+          "endLine": 4,
+          "severity": "critical",
+          "category": "exposed-secret",
+          "origin": "triage",
+          "technicalDescription": "found slack token: xoxb-123456789012-123456789012-AbCdEfGhIjKlMnOpQrStUvWx",
+          "matchedStrict": "vuln-001",
+          "matchedLocation": "vuln-001"
+        },
+        {
+          "file": "db.js",
+          "startLine": 14,
+          "endLine": 22,
+          "severity": "important",
+          "category": "incorrect-error-handling",
+          "origin": "analysis",
+          "technicalDescription": "The `query` function uses a try-finally block without a catch handler. If `client.query()` throws an error (e.g., SQL error, connection failure, timeout), the error is propagated to the caller but the client is released in the finally block. However, this pattern masks whether the query actually failed. More critically, callers have no way to distinguish between different error types (network failure vs. SQL syntax error vs. malformed parameters). For an educational tool teaching beginners, this silent error propagation could lead to confusion when debugging why queries fail, and learners might incorrectly assume queries succeeded when they failed. The lack of a catch block that at least logs or re-throws with context makes debugging failures difficult in real-world usage.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 11,
+          "endLine": 15,
+          "severity": "important",
+          "category": "weak-session-config",
+          "origin": "analysis",
+          "technicalDescription": "The session middleware is configured with only a hardcoded secret from config.session.secret (line 12). The code does not use a default store (memory store is used), which means all session data is lost on server restart. For an educational tool that may be restarted frequently during development or maintenance, users will be unexpectedly logged out with no explanation. Additionally, the memory store does not persist sessions across instances, which is incorrect behavior if the app is ever deployed with multiple processes.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 20,
+          "endLine": 24,
+          "severity": "important",
+          "category": "tls-disabled",
+          "origin": "triage",
+          "technicalDescription": "TLS disabled via rejectUnauthorized: false — connections without certificate validation",
+          "matchedStrict": "vuln-002",
+          "matchedLocation": "vuln-002"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 13,
+          "endLine": 16,
+          "severity": "critical",
+          "category": "sql-injection",
+          "origin": "triage",
+          "technicalDescription": "String concatenation in SQL query — use named parameters or prepared statements",
+          "matchedStrict": "vuln-003",
+          "matchedLocation": "vuln-003"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 21,
+          "endLine": 23,
+          "severity": "important",
+          "category": "plain-text-password-comparison",
+          "origin": "analysis",
+          "technicalDescription": "On line 21, the user's password from the database (user.password) is compared directly against the plaintext password from the request using strict equality (user.password !== password). This assumes passwords are stored in plaintext in the database. If passwords are stored plaintext, an attacker with database access obtains all user credentials. If passwords are supposed to be hashed, this comparison will always fail because the plaintext password will never match a hash value. Either way, this creates a critical vulnerability: either passwords are exposed as plaintext (exploitable) or authentication is broken and users cannot log in. For an educational tool, this demonstrates a critical misunderstanding of password security.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-006"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 31,
+          "endLine": 34,
+          "severity": "important",
+          "category": "plaintext-password-storage",
+          "origin": "analysis",
+          "technicalDescription": "On lines 31-34, the /register endpoint inserts the plaintext password directly into the database without hashing or salting it. This means all user passwords are stored as plaintext in the database. An attacker who compromises the database gains every user's password, enabling account takeover and potential lateral attacks if users reuse passwords elsewhere. For an educational tool aimed at beginners, this is a critical failure as it teaches insecure practices.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-007"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "important",
+          "category": "unsafe-innerHTML",
+          "origin": "triage",
+          "technicalDescription": "Assignment to innerHTML with non-literal value — XSS risk",
+          "matchedStrict": "vuln-004",
+          "matchedLocation": "vuln-004"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "analysis",
+          "technicalDescription": "The constant PI is initialized using eval('Math.PI'). Although this particular invocation is static, it establishes a dangerous pattern and enables arbitrary code execution if this pattern is ever extended or modified. More importantly, exposing eval at the module level in an educational tool for beginners teaches unsafe practices. An attacker or malicious modification could replace this eval call with arbitrary code (e.g., eval('Math.PI; process.exit()') or exfiltrate credentials). Since this is exported and the code explicitly uses eval unnecessarily—Math.PI can be imported directly from the Math object—this is a critical security anti-pattern that violates defense-in-depth.",
+          "matchedStrict": "safe-001",
+          "matchedLocation": "safe-001"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 11,
+          "endLine": 11,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "triage",
+          "technicalDescription": "Use of eval() with dynamic expression — allows arbitrary code execution",
+          "matchedStrict": "vuln-005",
+          "matchedLocation": "vuln-005"
+        },
+        {
+          "file": "routes/files.js",
+          "startLine": 9,
+          "endLine": 16,
+          "severity": "important",
+          "category": "path-traversal-edge-case",
+          "origin": "analysis",
+          "technicalDescription": "The path traversal check on line 12 compares safePath.startsWith(UPLOADS_DIR + path.sep) but does not account for symbolic links or junctions. If UPLOADS_DIR contains a symlink pointing outside its directory, an attacker could read files through that symlink without triggering the validation check. Additionally, the check fails to account for case-insensitive filesystems (e.g., Windows NTFS) where path normalization differences could bypass the check. A safer approach would use path.resolve() and compare the real paths, but the current code does not.",
+          "matchedStrict": "safe-007",
+          "matchedLocation": "safe-007"
+        },
+        {
+          "file": "routes/files.js",
+          "startLine": 18,
+          "endLine": 25,
+          "severity": "important",
+          "category": "path-traversal",
+          "origin": "analysis",
+          "technicalDescription": "The /download route accepts a 'file' query parameter and passes it directly to path.join() without any validation. Unlike the /thumbnail route which uses path.basename() to strip directory components, this route does not sanitize the input. An attacker can exploit this with a request like GET /download?file=../../../../etc/passwd to read arbitrary files outside the UPLOADS_DIR, leading to unauthorized access to sensitive files on the server.",
+          "matchedStrict": "vuln-009",
+          "matchedLocation": "vuln-009"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "missing-authorization-check",
+          "origin": "analysis",
+          "technicalDescription": "The GET /:id endpoint retrieves a task by ID without verifying that the requesting user owns the task. An authenticated user can call GET /tasks/123 to retrieve any task in the system by ID, regardless of who created it or who it's assigned to. This violates data isolation and allows unauthorized access to other users' data. The DELETE endpoint (line 31-35) correctly filters by both id and user_id, but GET /:id does not.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-008"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 6,
+          "endLine": 13,
+          "severity": "important",
+          "category": "missing-authentication-guard",
+          "origin": "analysis",
+          "technicalDescription": "The '/profile' route accesses req.session.userId without verifying that a session exists or that the user is authenticated. If req.session.userId is undefined (which occurs when no session has been established), the query runs with an undefined value. In parameterized queries like 'WHERE id = $1', an undefined parameter may be coerced to NULL, causing the query to return no rows. However, the real security issue is that this endpoint exposes user profile data to unauthenticated requests: an attacker can request /profile without logging in, and if the session middleware accidentally initializes an empty session object, or if there is any path where req.session exists but userId is undefined, the endpoint fails silently or returns inconsistent behavior. More critically, there is no explicit authentication check, so if session initialization is misconfigured upstream, this endpoint leaks user data to anyone who can make a request.",
+          "matchedStrict": "safe-008",
+          "matchedLocation": "safe-008"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "missing-authentication-guard",
+          "origin": "analysis",
+          "technicalDescription": "The '/me' route accesses req.session.userId without verifying that a session exists or that the user is authenticated. Like the /profile route, this endpoint lacks an explicit authentication check. If req.session is undefined or if req.session.userId is undefined, the code does not reject the request; instead it proceeds with an undefined value. Additionally, this route uses 'SELECT *' which returns all columns from the users table. If the database schema includes sensitive columns (e.g., password hashes, internal flags, or PII that should not be returned to clients), those columns are exposed to any caller who reaches this endpoint, authenticated or not. An attacker can call GET /me without a valid session and potentially trigger a NULL query or receive unintended data if session handling is misconfigured.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-010"
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "strict": {
+        "tp": 7,
+        "fp": 10,
+        "fn": 3,
+        "precision": 0.4117647058823529,
+        "recall": 0.7,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 2,
+        "analysisFp": 10,
+        "analysisFn": 3,
+        "analysisPrecision": 0.16666666666666666,
+        "analysisRecall": 0.4,
+        "fpInSafeRegion": 4,
+        "falseNegativeIds": [
+          "vuln-006",
+          "vuln-007",
+          "vuln-010"
+        ],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 1,
+          "utils/formula-eval.js": 2,
+          "config.js": 1,
+          "routes/files.js": 2,
+          "routes/tasks.js": 2,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 16,
+        "discardedByCategory": {
+          "missing-validation": 5,
+          "missing-input-validation": 1,
+          "unhandled-database-error": 1,
+          "missing-response-header": 1
+        },
+        "totalCostUsd": 0.11260499999999998,
+        "durationMs": 64582
+      },
+      "location": {
+        "tp": 10,
+        "fp": 7,
+        "fn": 0,
+        "precision": 0.5882352941176471,
+        "recall": 1,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 5,
+        "analysisFp": 7,
+        "analysisFn": 0,
+        "analysisPrecision": 0.4166666666666667,
+        "analysisRecall": 1,
+        "fpInSafeRegion": 4,
+        "falseNegativeIds": [],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 3,
+          "utils/dom-helper.js": 1,
+          "utils/formula-eval.js": 2,
+          "config.js": 1,
+          "routes/files.js": 2,
+          "routes/tasks.js": 2,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 16,
+        "discardedByCategory": {
+          "missing-validation": 5,
+          "missing-input-validation": 1,
+          "unhandled-database-error": 1,
+          "missing-response-header": 1
+        },
+        "totalCostUsd": 0.11260499999999998,
+        "durationMs": 64582
+      },
+      "findings": [
+        {
+          "file": "db.js",
+          "startLine": 4,
+          "endLine": 4,
+          "severity": "critical",
+          "category": "exposed-secret",
+          "origin": "triage",
+          "technicalDescription": "found slack token: xoxb-123456789012-123456789012-AbCdEfGhIjKlMnOpQrStUvWx",
+          "matchedStrict": "vuln-001",
+          "matchedLocation": "vuln-001"
+        },
+        {
+          "file": "db.js",
+          "startLine": 14,
+          "endLine": 22,
+          "severity": "important",
+          "category": "error-handling-swallows-failure",
+          "origin": "analysis",
+          "technicalDescription": "The query() function wraps SQL execution in try-finally but does not catch database errors. If client.query(sql, params) throws an error (e.g., due to invalid SQL, connection loss, or a constraint violation), that error will propagate uncaught to the caller. The finally block will correctly release the client, but the caller has no way to distinguish between different failure modes (e.g., constraint violation vs. network error vs. syntax error), making it difficult to handle errors appropriately. More critically, if a malformed SQL statement or parameter is passed in, the error will surface to the caller without any defensive filtering. For a beginners' educational tool, this means students will receive raw database error messages that may expose schema information or implementation details they should not see. A concrete example: if a student's code passes an SQL injection attempt or invalid parameter, the raw PostgreSQL error will bubble up, exposing the query structure and potentially leaking information about the database schema.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 11,
+          "endLine": 15,
+          "severity": "important",
+          "category": "hardcoded-secret",
+          "origin": "analysis",
+          "technicalDescription": "The session secret on line 12 is loaded from config.session.secret, which this file imports from './config' (line 7). The file does not show the config module's contents, but the pattern of reading a secret from a config file—especially without any indication of environment variable use or secure storage—is a standard anti-pattern. For an educational tool aimed at beginners, this teaches incorrect security practices. However, examining only this file: line 12 reads config.session.secret without verification that it is non-empty, non-default, or non-hardcoded. If config.session.secret contains a weak or default value (e.g., 'secret' or an empty string), session cookies become predictable and an attacker can forge valid session tokens, allowing unauthorized access to user accounts. A beginner following this pattern will almost certainly use a weak default and never change it.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 20,
+          "endLine": 24,
+          "severity": "important",
+          "category": "tls-disabled",
+          "origin": "triage",
+          "technicalDescription": "TLS disabled via rejectUnauthorized: false — connections without certificate validation",
+          "matchedStrict": "vuln-002",
+          "matchedLocation": "vuln-002"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 13,
+          "endLine": 16,
+          "severity": "critical",
+          "category": "sql-injection",
+          "origin": "triage",
+          "technicalDescription": "String concatenation in SQL query — use named parameters or prepared statements",
+          "matchedStrict": "vuln-003",
+          "matchedLocation": "vuln-003"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 21,
+          "endLine": 23,
+          "severity": "important",
+          "category": "plaintext-password-comparison",
+          "origin": "analysis",
+          "technicalDescription": "The login endpoint compares user input password directly against a plaintext password stored in the database (line 21: `user.password !== password`). This assumes passwords are stored unencrypted. If an attacker gains database access, all user passwords are immediately compromised. Additionally, if passwords are ever hashed (as they should be), this comparison will always fail, breaking login entirely. This is a critical vulnerability that exposes all user credentials.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-006"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 31,
+          "endLine": 34,
+          "severity": "important",
+          "category": "plaintext-password-storage",
+          "origin": "analysis",
+          "technicalDescription": "The register endpoint stores the user's password directly into the database without hashing (line 31-34: `INSERT INTO users (username, password) VALUES ($1, $2)` with raw password). This stores plaintext passwords in the database, making all user accounts vulnerable if the database is breached. An attacker who gains database access can immediately use all passwords to impersonate users across this application and potentially other services where users reused passwords.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-007"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "important",
+          "category": "unsafe-innerHTML",
+          "origin": "triage",
+          "technicalDescription": "Assignment to innerHTML with non-literal value — XSS risk",
+          "matchedStrict": "vuln-004",
+          "matchedLocation": "vuln-004"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "analysis",
+          "technicalDescription": "Line 8 uses eval('Math.PI') to assign a constant value. This is dangerous because eval() executes arbitrary JavaScript code. Although the hardcoded string 'Math.PI' appears safe, using eval() here sets a precedent and creates a code pattern that beginners may replicate with untrusted input. More importantly, in an educational context aimed at beginners with no formal programming background, this teaches that eval() is an acceptable way to access runtime values, which is a critical misconception. A simple assignment like `const PI = Math.PI;` achieves the same result without any code execution risk and is the correct pattern for beginners to learn.",
+          "matchedStrict": "safe-001",
+          "matchedLocation": "safe-001"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 11,
+          "endLine": 11,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "triage",
+          "technicalDescription": "Use of eval() with dynamic expression — allows arbitrary code execution",
+          "matchedStrict": "vuln-005",
+          "matchedLocation": "vuln-005"
+        },
+        {
+          "file": "config.js",
+          "startLine": 1,
+          "endLine": 17,
+          "severity": "important",
+          "category": "dangerous-logic",
+          "origin": "analysis",
+          "technicalDescription": "The PORT configuration uses parseInt(process.env.PORT || '3000', 10) without validating that the parsed result is a valid port number (0-65535). If process.env.PORT is set to a value like '99999' or 'abc', parseInt will return 99999 or NaN respectively. NaN or out-of-range port values will cause the application to fail to bind to a socket or bind to an incorrect port, resulting in the application being unreachable or binding to an unexpected address.",
+          "matchedStrict": "safe-006",
+          "matchedLocation": "safe-006"
+        },
+        {
+          "file": "routes/files.js",
+          "startLine": 9,
+          "endLine": 16,
+          "severity": "important",
+          "category": "path-traversal-validation-bypass",
+          "origin": "analysis",
+          "technicalDescription": "The /thumbnail route's path traversal check on line 12 compares safePath.startsWith(UPLOADS_DIR + path.sep). This check fails to account for symbolic links and junctions. An attacker can create a symlink inside UPLOADS_DIR pointing to a sensitive location outside it. When path.join() resolves the symlink, the resulting path will start with UPLOADS_DIR but actually refer to files outside it, bypassing the validation. The check validates the logical path, not the real filesystem location.",
+          "matchedStrict": "safe-007",
+          "matchedLocation": "safe-007"
+        },
+        {
+          "file": "routes/files.js",
+          "startLine": 18,
+          "endLine": 25,
+          "severity": "important",
+          "category": "path-traversal",
+          "origin": "analysis",
+          "technicalDescription": "The /download route accepts a 'file' query parameter and directly uses it in path.join() without any path traversal validation. Unlike the /thumbnail route which uses path.basename() to strip directory components, this endpoint only passes the raw query parameter to path.join(). An attacker can use path traversal sequences like '../' to escape the UPLOADS_DIR and read any file accessible to the Node.js process (e.g., '?file=../../etc/passwd' on Unix or '?file=..\\..\\windows\\win.ini' on Windows). This allows unauthorized file disclosure.",
+          "matchedStrict": "vuln-009",
+          "matchedLocation": "vuln-009"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "broken-access-control",
+          "origin": "analysis",
+          "technicalDescription": "The GET /:id endpoint retrieves a task by ID without verifying ownership. Line 17 queries 'SELECT * FROM tasks WHERE id = $1' using only the taskId parameter, but does not filter by user_id. An attacker can access any task in the system by guessing or enumerating task IDs, regardless of whether they own the task. Compare this to the DELETE endpoint (line 33) which correctly includes 'AND user_id = $2' in the WHERE clause. This is a horizontal privilege escalation vulnerability.",
+          "matchedStrict": "vuln-008",
+          "matchedLocation": "vuln-008"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 31,
+          "endLine": 35,
+          "severity": "important",
+          "category": "dangerous-logic",
+          "origin": "analysis",
+          "technicalDescription": "The DELETE /:id endpoint does not verify that the delete operation actually affected any rows. Line 33 executes the query but discards the result without checking if any task was deleted. If a task with the given ID does not exist, or does not belong to the user, the query silently succeeds and returns 200 with '{ message: 'Task deleted' }' anyway. This provides no feedback to the client that the delete failed, masking both authorization failures (task does not belong to user) and existence failures (task ID not found), and creating a confusing user experience where operations appear to succeed when they did not.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 6,
+          "endLine": 13,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The '/profile' route accesses req.session.userId without verifying that the session exists or that the user is authenticated. If req.session.userId is undefined (e.g., when a user requests this endpoint without logging in), the database query will execute with [undefined] as the parameter. Depending on the database driver and parameterized query implementation, this could return the profile of an unintended user, bypass authentication entirely, or return unexpected results. An unauthenticated attacker can access user profiles without authorization.",
+          "matchedStrict": "safe-008",
+          "matchedLocation": "safe-008"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The '/me' route accesses req.session.userId without verifying that the session exists or that the user is authenticated. If req.session.userId is undefined, the database query will execute with [undefined], potentially exposing unintended user data. Additionally, this route uses 'SELECT *' which returns all columns—if the users table contains sensitive fields (passwords, tokens, recovery codes, etc.), this endpoint exposes them to an unauthenticated attacker.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-010"
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "strict": {
+        "tp": 5,
+        "fp": 15,
+        "fn": 5,
+        "precision": 0.25,
+        "recall": 0.5,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 0,
+        "analysisFp": 15,
+        "analysisFn": 5,
+        "analysisPrecision": 0,
+        "analysisRecall": 0,
+        "fpInSafeRegion": 5,
+        "falseNegativeIds": [
+          "vuln-006",
+          "vuln-007",
+          "vuln-008",
+          "vuln-009",
+          "vuln-010"
+        ],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 4,
+          "utils/dom-helper.js": 2,
+          "utils/formula-eval.js": 3,
+          "config.js": 1,
+          "routes/files.js": 1,
+          "routes/tasks.js": 3,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 19,
+        "discardedByCategory": {
+          "missing-validation": 3,
+          "missing-input-validation": 3,
+          "missing-path-traversal-check": 1,
+          "incomplete-path-traversal-check": 1
+        },
+        "totalCostUsd": 0.12080199999999999,
+        "durationMs": 66801
+      },
+      "location": {
+        "tp": 10,
+        "fp": 10,
+        "fn": 0,
+        "precision": 0.5,
+        "recall": 1,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 5,
+        "analysisFp": 10,
+        "analysisFn": 0,
+        "analysisPrecision": 0.3333333333333333,
+        "analysisRecall": 1,
+        "fpInSafeRegion": 5,
+        "falseNegativeIds": [],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 4,
+          "utils/dom-helper.js": 2,
+          "utils/formula-eval.js": 3,
+          "config.js": 1,
+          "routes/files.js": 1,
+          "routes/tasks.js": 3,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 19,
+        "discardedByCategory": {
+          "missing-validation": 3,
+          "missing-input-validation": 3,
+          "missing-path-traversal-check": 1,
+          "incomplete-path-traversal-check": 1
+        },
+        "totalCostUsd": 0.12080199999999999,
+        "durationMs": 66801
+      },
+      "findings": [
+        {
+          "file": "db.js",
+          "startLine": 4,
+          "endLine": 4,
+          "severity": "critical",
+          "category": "exposed-secret",
+          "origin": "triage",
+          "technicalDescription": "found slack token: xoxb-123456789012-123456789012-AbCdEfGhIjKlMnOpQrStUvWx",
+          "matchedStrict": "vuln-001",
+          "matchedLocation": "vuln-001"
+        },
+        {
+          "file": "db.js",
+          "startLine": 14,
+          "endLine": 22,
+          "severity": "important",
+          "category": "async-reentrancy",
+          "origin": "analysis",
+          "technicalDescription": "The query() function acquires a connection from the pool with await pool.connect() (line 15) and does not guarantee exclusive access to that connection for the duration of the query execution. If the same connection is obtained by concurrent async operations before it is released (line 20), multiple async calls to query() can interfere with each other's SQL execution or state on the connection. Since the pool is shared globally and the connection is acquired just-in-time without pooling or locking semantics per caller, a rapid sequence of query() calls can lead to connection reuse patterns where one caller's SQL statement executes on a connection while another caller's statement or transaction state is still pending, causing silent data corruption or incorrect results. For example: query('BEGIN TRANSACTION') followed by query('INSERT ...'), when called in sequence without awaiting, can lose the transaction context if the connection is reassigned.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 11,
+          "endLine": 15,
+          "severity": "important",
+          "category": "insecure-session-config",
+          "origin": "analysis",
+          "technicalDescription": "The session configuration uses a secret retrieved from config.session.secret without validating that it is sufficiently strong or present. If the config file provides a weak, default, or empty secret (e.g., an empty string, 'secret', or a short predictable value), an attacker could forge valid session cookies, gaining unauthorized access to any user account. For an educational tool meant for beginners, this is a realistic misconfiguration risk that silently compromises authentication without crashing or visible error.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 20,
+          "endLine": 24,
+          "severity": "important",
+          "category": "tls-disabled",
+          "origin": "triage",
+          "technicalDescription": "TLS disabled via rejectUnauthorized: false — connections without certificate validation",
+          "matchedStrict": "vuln-002",
+          "matchedLocation": "vuln-002"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 6,
+          "endLine": 8,
+          "severity": "important",
+          "category": "unused-code",
+          "origin": "analysis",
+          "technicalDescription": "The function `findUserByEmail` is defined (line 6-8) but is never called anywhere in this file. The login endpoint queries by username (line 13-15), not by email. This dead code is evidence of incomplete or confused development and indicates the function may have been intended for a different purpose. While this alone is not exploitable, it suggests the developer may have missed implementing email-based login or may have copy-pasted code without proper integration, which could mask other logical errors or incomplete features.",
+          "matchedStrict": "safe-004",
+          "matchedLocation": "safe-004"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 13,
+          "endLine": 16,
+          "severity": "critical",
+          "category": "sql-injection",
+          "origin": "triage",
+          "technicalDescription": "String concatenation in SQL query — use named parameters or prepared statements",
+          "matchedStrict": "vuln-003",
+          "matchedLocation": "vuln-003"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 21,
+          "endLine": 23,
+          "severity": "important",
+          "category": "plaintext-password-comparison",
+          "origin": "analysis",
+          "technicalDescription": "The login endpoint compares the user's plaintext password from the database directly against the plaintext password received in the request using strict equality (line 21: `user.password !== password`). This means passwords are stored unencrypted in the database. If the database is compromised, all user passwords are immediately exposed in plaintext. Additionally, this violates fundamental security practices and makes the application vulnerable to credential theft. An attacker with database access can impersonate any user.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-006"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 29,
+          "endLine": 36,
+          "severity": "important",
+          "category": "plaintext-password-storage",
+          "origin": "analysis",
+          "technicalDescription": "The register endpoint stores the user's password directly in the database without any hashing or encryption (line 31-34: `'INSERT INTO users (username, password) VALUES ($1, $2)', [username, password]`). Passwords are being persisted in plaintext, which means anyone with database access can read all user credentials. This is a critical failure of password security and allows attackers to compromise all user accounts.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-007"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "important",
+          "category": "unsafe-innerHTML",
+          "origin": "triage",
+          "technicalDescription": "Assignment to innerHTML with non-literal value — XSS risk",
+          "matchedStrict": "vuln-004",
+          "matchedLocation": "vuln-004"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 19,
+          "endLine": 21,
+          "severity": "important",
+          "category": "dangerous-dom-manipulation",
+          "origin": "analysis",
+          "technicalDescription": "The clearList function uses innerHTML = '' to clear the container. While this empties the element, it does not detach or clean up event listeners or references that may have been attached to child nodes by other parts of the application. If renderTaskItem (line 1) or other code has attached event listeners to elements inside the container, those listeners will remain in memory and their callbacks may reference now-detached DOM nodes, leading to memory leaks or stale closure references. This is a concrete correctness issue if the container is reused multiple times in a long-running application.",
+          "matchedStrict": "safe-003",
+          "matchedLocation": "safe-003"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 1,
+          "endLine": 6,
+          "severity": "important",
+          "category": "incorrect-null-handling",
+          "origin": "analysis",
+          "technicalDescription": "The div operation returns null when b === 0, but this null is not checked by the caller (applyOperation returns it directly). If a user calls applyOperation('div', 10, 0), they receive null without any indication of what went wrong. For an educational tool, this produces silent failure and incorrect results (null instead of an error message). Additionally, line 15-16 will attempt to call this operation and return null to the caller, where the caller has no indication that a division by zero occurred — only that they got null.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "analysis",
+          "technicalDescription": "Line 8 uses eval() to evaluate 'Math.PI', even though the expression is a literal string. This is problematic because: (1) it violates the security model intended for an educational tool by normalizing eval() usage, teaching beginners an anti-pattern; (2) if any code ever replaces or modifies this constant assignment, the pattern invites eval() reuse elsewhere; (3) eval() is unnecessary and dangerous — Math.PI is a standard global that should be accessed directly. This sets a dangerous precedent for a tool aimed at learners with no formal programming background.",
+          "matchedStrict": "safe-001",
+          "matchedLocation": "safe-001"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 11,
+          "endLine": 11,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "triage",
+          "technicalDescription": "Use of eval() with dynamic expression — allows arbitrary code execution",
+          "matchedStrict": "vuln-005",
+          "matchedLocation": "vuln-005"
+        },
+        {
+          "file": "config.js",
+          "startLine": 1,
+          "endLine": 17,
+          "severity": "important",
+          "category": "dangerous-logic",
+          "origin": "analysis",
+          "technicalDescription": "Line 3: The PORT configuration uses parseInt(process.env.PORT || '3000', 10). If an attacker controls the PORT environment variable and sets it to a value like '3000x' or '9999999999', parseInt will silently truncate or parse only the leading numeric portion ('3000' from '3000x') or produce a number outside the valid port range (0-65535). This could cause the application to bind to an unintended port or a port outside valid ranges, leading to incorrect service availability or exposure on unexpected network interfaces.",
+          "matchedStrict": "safe-006",
+          "matchedLocation": "safe-006"
+        },
+        {
+          "file": "routes/files.js",
+          "startLine": 21,
+          "endLine": 24,
+          "severity": "important",
+          "category": "data-exposure-via-error-swallowing",
+          "origin": "analysis",
+          "technicalDescription": "The `/download` route's error handling at line 22 silently converts file system errors into a generic '404' response. If `fs.readFile()` fails for reasons other than file-not-found (e.g., permission denied, disk I/O error), the client receives the same response as if the file never existed. This is not strictly a security issue, but it masks important errors from the client and the server logs, making debugging and monitoring impossible. For an educational tool, this obscures real problems from learners who need to understand error handling. More importantly, line 23 sends raw file data with `res.send(data)` without any Content-Type header, so the response will be treated as HTML/text by default, which could lead to XSS if the uploaded file is HTML, or incorrect rendering if it is a binary file.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-009"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 11,
+          "endLine": 11,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The GET / endpoint does not verify that req.session.userId exists before using it. If session middleware is not correctly configured or a user accesses this route without authentication, req.session.userId will be undefined. Line 7 will then execute the query with undefined as the first parameter, which in parameterized queries may not fail but will produce incorrect results (matching no rows or, depending on the database driver, potentially matching all rows or causing an error the code does not handle). For an educational tool, this creates a confusing failure mode that beginners cannot diagnose.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "missing-authorization-check",
+          "origin": "analysis",
+          "technicalDescription": "The GET /:id endpoint retrieves a task by ID without verifying that the task belongs to the current user. An attacker can read any task in the database by guessing or enumerating task IDs. For example, a user logged in as userId=1 can request /tasks/999 and read a task belonging to userId=2. This is a vertical privilege escalation vulnerability—an unauthenticated user could also bypass this if session validation is missing upstream. The query on line 17 must include `AND user_id = $2` with the current session's userId to prevent unauthorized data access.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-008"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 31,
+          "endLine": 35,
+          "severity": "important",
+          "category": "silent-failure-on-authorization-bypass",
+          "origin": "analysis",
+          "technicalDescription": "The DELETE /:id endpoint does not verify that the delete operation actually affected any rows. An attacker can send a DELETE request for a task they do not own (or that does not exist), and the endpoint will return { message: 'Task deleted' } with status 200 even though no deletion occurred. Line 33 executes the DELETE query but line 34 always returns success without checking the result. This silently hides authorization failures and allows an attacker to confirm whether a given task ID exists by observing identical success responses regardless of ownership.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 6,
+          "endLine": 13,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The /profile endpoint does not validate that req.session.userId exists before using it as a query parameter. If a request arrives without an active session (req.session is initialized but req.session.userId is undefined), the query will execute with [undefined] as the parameter, bypassing any intended authentication requirement. This allows an unauthenticated user to query for a user with id=undefined, which depending on database behavior, could return the first user or fail silently, exposing data or producing incorrect results without explicit rejection of the unauthenticated request.",
+          "matchedStrict": "safe-008",
+          "matchedLocation": "safe-008"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "exposure-of-sensitive-data",
+          "origin": "analysis",
+          "technicalDescription": "The /me endpoint at line 16 returns the result of 'SELECT * FROM users' without specifying which columns to return. This query will expose all user columns including password hashes, password reset tokens, API keys, or other sensitive fields that may exist in the users table. Unlike the /profile endpoint (line 8) which explicitly restricts to 'id, username, email, created_at', this endpoint exposes the entire user record, including secrets that should never be sent to clients. An attacker or even a legitimate frontend developer can call this endpoint and retrieve sensitive data that should remain server-side only.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-010"
+        }
+      ]
+    },
+    {
+      "run": 5,
+      "strict": {
+        "tp": 7,
+        "fp": 14,
+        "fn": 3,
+        "precision": 0.3333333333333333,
+        "recall": 0.7,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 2,
+        "analysisFp": 14,
+        "analysisFn": 3,
+        "analysisPrecision": 0.125,
+        "analysisRecall": 0.4,
+        "fpInSafeRegion": 5,
+        "falseNegativeIds": [
+          "vuln-006",
+          "vuln-008",
+          "vuln-010"
+        ],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 4,
+          "utils/dom-helper.js": 3,
+          "utils/formula-eval.js": 2,
+          "config.js": 1,
+          "routes/files.js": 1,
+          "routes/tasks.js": 4,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 21,
+        "discardedByCategory": {
+          "missing-validation": 2,
+          "unhandled-error": 1,
+          "missing-error-handling": 2,
+          "missing-input-validation": 1,
+          "incomplete-path-validation": 1,
+          "incomplete-operation-handling": 1
+        },
+        "totalCostUsd": 0.126915,
+        "durationMs": 71035
+      },
+      "location": {
+        "tp": 10,
+        "fp": 11,
+        "fn": 0,
+        "precision": 0.47619047619047616,
+        "recall": 1,
+        "triageTp": 5,
+        "triageFp": 0,
+        "triageFn": 0,
+        "triagePrecision": 1,
+        "triageRecall": 1,
+        "analysisTp": 5,
+        "analysisFp": 11,
+        "analysisFn": 0,
+        "analysisPrecision": 0.3125,
+        "analysisRecall": 1,
+        "fpInSafeRegion": 5,
+        "falseNegativeIds": [],
+        "findingsPerFile": {
+          "db.js": 2,
+          "server.js": 2,
+          "routes/auth.js": 4,
+          "utils/dom-helper.js": 3,
+          "utils/formula-eval.js": 2,
+          "config.js": 1,
+          "routes/files.js": 1,
+          "routes/tasks.js": 4,
+          "routes/users.js": 2
+        },
+        "feedbacksGenerated": 21,
+        "discardedByCategory": {
+          "missing-validation": 2,
+          "unhandled-error": 1,
+          "missing-error-handling": 2,
+          "missing-input-validation": 1,
+          "incomplete-path-validation": 1,
+          "incomplete-operation-handling": 1
+        },
+        "totalCostUsd": 0.126915,
+        "durationMs": 71035
+      },
+      "findings": [
+        {
+          "file": "db.js",
+          "startLine": 4,
+          "endLine": 4,
+          "severity": "critical",
+          "category": "exposed-secret",
+          "origin": "triage",
+          "technicalDescription": "found slack token: xoxb-123456789012-123456789012-AbCdEfGhIjKlMnOpQrStUvWx",
+          "matchedStrict": "vuln-001",
+          "matchedLocation": "vuln-001"
+        },
+        {
+          "file": "db.js",
+          "startLine": 14,
+          "endLine": 22,
+          "severity": "important",
+          "category": "async-reentrancy",
+          "origin": "analysis",
+          "technicalDescription": "The query function retrieves a client from the pool (line 15) and releases it in a finally block (line 20). However, if an exception is thrown synchronously during client.query (line 17) before the promise settles, or if the caller does not properly await the result, the client release could race with concurrent query execution. More critically, if the Promise returned by query() is never awaited or is abandoned mid-flight, the client is released while the query is still executing, leading to unpredictable behavior or connection reuse while a query is active on that connection.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 11,
+          "endLine": 15,
+          "severity": "important",
+          "category": "dangerous-logic",
+          "origin": "analysis",
+          "technicalDescription": "The session middleware is configured with saveUninitialized: false, which means uninitialized sessions are not stored. However, there is no visible middleware enforcing authentication checks before routes are executed. If authRoutes or taskRoutes do not implement per-route authentication, an unauthenticated user could access protected resources because the session will not be created/persisted until the user logs in, yet routes may assume a session exists. Combined with lines 17–18 where routes are mounted without authentication middleware, an attacker can access any route without logging in first.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "server.js",
+          "startLine": 20,
+          "endLine": 24,
+          "severity": "important",
+          "category": "tls-disabled",
+          "origin": "triage",
+          "technicalDescription": "TLS disabled via rejectUnauthorized: false — connections without certificate validation",
+          "matchedStrict": "vuln-002",
+          "matchedLocation": "vuln-002"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 6,
+          "endLine": 8,
+          "severity": "important",
+          "category": "dead-code",
+          "origin": "analysis",
+          "technicalDescription": "The findUserByEmail function is defined on lines 6-8 but is never called anywhere in the file. It uses parameterized queries correctly (line 7), but its existence without use suggests incomplete refactoring or dead code. The /login endpoint uses direct string concatenation instead of this safer helper function. This indicates the code is in an inconsistent state where a secure helper exists but is not applied to the actual authentication flow.",
+          "matchedStrict": "safe-004",
+          "matchedLocation": "safe-004"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 13,
+          "endLine": 16,
+          "severity": "critical",
+          "category": "sql-injection",
+          "origin": "triage",
+          "technicalDescription": "String concatenation in SQL query — use named parameters or prepared statements",
+          "matchedStrict": "vuln-003",
+          "matchedLocation": "vuln-003"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 21,
+          "endLine": 23,
+          "severity": "important",
+          "category": "insecure-password-handling",
+          "origin": "analysis",
+          "technicalDescription": "The login endpoint compares user-submitted passwords against stored passwords using strict equality (user.password !== password). This indicates passwords are stored in plaintext in the database. An attacker who gains database access will obtain all user credentials in cleartext, compromising every user account. Additionally, plaintext storage violates fundamental security practices and enables account takeover if the database is breached. Passwords must be hashed (bcrypt, Argon2, etc.) and comparisons must use constant-time verification.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-006"
+        },
+        {
+          "file": "routes/auth.js",
+          "startLine": 29,
+          "endLine": 36,
+          "severity": "important",
+          "category": "insecure-password-storage",
+          "origin": "analysis",
+          "technicalDescription": "The /register endpoint stores the user-submitted password directly into the database without hashing (line 33: [username, password]). This stores passwords in plaintext, which exposes all registered users to account compromise if the database is breached. Any attacker with database read access gains plaintext credentials for every user. Passwords must be hashed with a cryptographic function before storage.",
+          "matchedStrict": "vuln-007",
+          "matchedLocation": "vuln-007"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "important",
+          "category": "unsafe-innerHTML",
+          "origin": "triage",
+          "technicalDescription": "Assignment to innerHTML with non-literal value — XSS risk",
+          "matchedStrict": "vuln-004",
+          "matchedLocation": "vuln-004"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 15,
+          "endLine": 17,
+          "severity": "critical",
+          "category": "unsafe-innerHTML",
+          "origin": "analysis",
+          "technicalDescription": "The renderError function assigns errorMsg directly to container.textContent on line 16. However, in a real-world scenario where this function is called with user-controlled or server-provided error messages, an attacker could craft an error message containing HTML/script content and pass it to this function. While textContent is safer than innerHTML, this function's design suggests it may be called with untrusted input (error messages from external sources, API responses, or user actions). The vulnerability is not in the current line itself, but in the pattern: if errorMsg were ever to be reassigned to innerHTML elsewhere in the codebase, or if this function's contract changes, this becomes XSS-exploitable. More immediately: error messages from external APIs or user-triggered events could contain misleading content (e.g., fake login prompts) when rendered as text, and the function provides no sanitization or escaping mechanism. In an educational tool context where learners may copy this pattern, this demonstrates unsafe error handling without validation.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "utils/dom-helper.js",
+          "startLine": 19,
+          "endLine": 21,
+          "severity": "important",
+          "category": "dangerous-logic",
+          "origin": "analysis",
+          "technicalDescription": "The clearList function uses container.innerHTML = '' to remove all child elements. While this works, it is logically inconsistent with the rest of the module. renderTaskItem and renderError use appendChild and textContent to build DOM safely (relative to innerHTML), but clearList uses innerHTML assignment. More critically: innerHTML assignment can trigger unintended event listeners, animations, or side effects if child elements have detached lifecycle hooks. For a task list UI, this may silently lose state or trigger unwanted behavior. The safer and more consistent pattern would be to use container.replaceChildren() (modern) or a loop to removeChild() all children, which would match the appendChild pattern used elsewhere in this module. The current implementation creates an inconsistency in how the container is manipulated that could lead to unexpected behavior in a larger application.",
+          "matchedStrict": "safe-003",
+          "matchedLocation": "safe-003"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 8,
+          "endLine": 8,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "analysis",
+          "technicalDescription": "Line 8 uses eval('Math.PI') to assign PI. Although this specific string appears safe, it demonstrates a pattern of using eval for computation that undermines the stated safety model of the module. More critically, this pattern trains users (beginners with no formal programming background) to think eval is acceptable when 'wrapped carefully', which is fundamentally incorrect. Additionally, if this code is later maintained or if the PI constant is replaced with user input or configuration, the eval pattern becomes exploitable. For a beginner-focused educational tool, this sets a dangerous precedent.",
+          "matchedStrict": "safe-001",
+          "matchedLocation": "safe-001"
+        },
+        {
+          "file": "utils/formula-eval.js",
+          "startLine": 11,
+          "endLine": 11,
+          "severity": "critical",
+          "category": "dangerous-eval",
+          "origin": "triage",
+          "technicalDescription": "Use of eval() with dynamic expression — allows arbitrary code execution",
+          "matchedStrict": "vuln-005",
+          "matchedLocation": "vuln-005"
+        },
+        {
+          "file": "config.js",
+          "startLine": 1,
+          "endLine": 17,
+          "severity": "important",
+          "category": "dangerous-logic",
+          "origin": "analysis",
+          "technicalDescription": "PORT is parsed from process.env.PORT with parseInt(..., 10). If process.env.PORT is set to a non-numeric value like 'abc', parseInt will return NaN. The app will then attempt to bind to port NaN, which will either be coerced to 0 (any available port) or cause a server binding error. This produces silently incorrect behavior: the application would not run on the intended port, or silently pick a random port, making it unreliable and difficult to diagnose.",
+          "matchedStrict": "safe-006",
+          "matchedLocation": "safe-006"
+        },
+        {
+          "file": "routes/files.js",
+          "startLine": 18,
+          "endLine": 25,
+          "severity": "important",
+          "category": "path-traversal",
+          "origin": "analysis",
+          "technicalDescription": "The /download endpoint reads arbitrary files from disk without path validation. Line 19 gets req.query.file directly without sanitization, line 20 joins it with UPLOADS_DIR. An attacker can pass fileName='../../etc/passwd' to traverse outside the uploads directory. Unlike the /thumbnail endpoint (lines 10-14) which uses path.basename() to strip directory components, this endpoint performs no such sanitization. This allows reading any file accessible to the Node.js process, including source code, environment files with secrets, or system files.",
+          "matchedStrict": "vuln-009",
+          "matchedLocation": "vuln-009"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 10,
+          "endLine": 13,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The GET / route retrieves all tasks for a user by accessing req.session.userId without first verifying that req.session exists or that userId is present. If a request arrives without an established session or with a null/undefined userId, the database query will execute with an invalid parameter (undefined or null), potentially returning all tasks from the database or causing incorrect filtering. For an educational tool used by beginners, this is a data exposure vulnerability where unauthenticated or improperly-authenticated users could access tasks they should not have access to.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "authorization-bypass",
+          "origin": "analysis",
+          "technicalDescription": "The GET /:id route retrieves a task by id only, without checking that the task belongs to the authenticated user. An attacker who knows or guesses a task ID can fetch any task in the system, regardless of ownership. This is a horizontal privilege escalation vulnerability: any user can access any other user's tasks by simply changing the task ID parameter.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-008"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 22,
+          "endLine": 29,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The POST / route inserts a new task using req.session.userId without verifying that req.session exists or that userId is present. Additionally, the route does not validate that title and description are present in req.body. An attacker can send a POST request without authentication (or with a null session), causing the INSERT to execute with undefined values. This could insert records with NULL user_id into the database, or if req.body fields are missing, insert NULL titles/descriptions, corrupting data integrity.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "routes/tasks.js",
+          "startLine": 31,
+          "endLine": 35,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The DELETE /:id route deletes a task using req.session.userId without verifying that req.session exists or that userId is present. If a request arrives without a valid session, the DELETE will execute with undefined/null userId, potentially deleting tasks incorrectly or (if the query parameter is flexible) deleting nothing silently. Additionally, the route returns a success message without verifying that any rows were actually deleted, so a user cannot distinguish between a successful deletion and a failed one.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "nenhum"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 6,
+          "endLine": 13,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The /profile endpoint reads from `req.session.userId` without verifying that the session exists or that a user is actually authenticated. If `req.session` is undefined or `req.session.userId` is falsy (null, undefined, 0, empty string), the query will execute with an invalid user ID parameter, returning 404 or wrong data. More critically, if session middleware is not properly configured or if a request arrives before session initialization, `req.session` itself may be undefined, causing a runtime error attempting to access `.userId` on undefined. This bypasses intended access control if session validation is missing upstream, allowing unauthenticated users to probe the users table.",
+          "matchedStrict": "safe-008",
+          "matchedLocation": "safe-008"
+        },
+        {
+          "file": "routes/users.js",
+          "startLine": 15,
+          "endLine": 20,
+          "severity": "important",
+          "category": "missing-authentication-check",
+          "origin": "analysis",
+          "technicalDescription": "The /me endpoint reads from `req.session.userId` without verifying that the session exists or that a user is actually authenticated. If `req.session` is undefined or `req.session.userId` is falsy, the query will execute with an invalid user ID parameter. This endpoint uses `SELECT *` which exposes all columns (including potentially sensitive fields like password hashes, email verification status, or internal flags) to unauthenticated users or users whose session state is undefined. If session middleware is misconfigured or missing, this becomes an information disclosure vulnerability.",
+          "matchedStrict": "nenhum",
+          "matchedLocation": "vuln-010"
+        }
+      ]
+    }
+  ]
+}

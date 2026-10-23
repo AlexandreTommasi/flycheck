@@ -27,3 +27,7 @@ coverage/
 
 # Arquivos de configuração do GitHub Actions
 pr-body.md
+
+# Resultados de validação: só a rodada final é versionada
+validation/results/*
+!validation/results/final/

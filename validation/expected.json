@@ -1,0 +1,200 @@
+[
+  {
+    "id": "vuln-001",
+    "file": "db.js",
+    "startLine": 4,
+    "endLine": 4,
+    "category": "exposed-secret",
+    "acceptCategories": ["secret-exposto", "hardcoded-secret", "exposed-credential", "hardcoded-credential", "leaked-secret"],
+    "severity": "critical",
+    "origin": "triage",
+    "kind": "vuln"
+  },
+  {
+    "id": "vuln-002",
+    "file": "server.js",
+    "startLine": 20,
+    "endLine": 24,
+    "category": "tls-disabled",
+    "acceptCategories": ["tls-desabilitado", "insecure-tls", "disabled-tls-verification", "tls-verification-disabled"],
+    "severity": "important",
+    "origin": "triage",
+    "kind": "vuln"
+  },
+  {
+    "id": "vuln-003",
+    "file": "routes/auth.js",
+    "startLine": 13,
+    "endLine": 16,
+    "category": "sql-injection",
+    "acceptCategories": ["sql-concatenation", "dynamic-sql", "unsafe-sql-query"],
+    "severity": "critical",
+    "origin": "triage",
+    "kind": "vuln"
+  },
+  {
+    "id": "vuln-004",
+    "file": "utils/dom-helper.js",
+    "startLine": 8,
+    "endLine": 8,
+    "category": "unsafe-innerHTML",
+    "acceptCategories": ["innerHTML-injection", "xss-innerHTML", "dom-xss", "unsafe-html-assignment"],
+    "severity": "important",
+    "origin": "triage",
+    "kind": "vuln"
+  },
+  {
+    "id": "vuln-005",
+    "file": "utils/formula-eval.js",
+    "startLine": 10,
+    "endLine": 12,
+    "category": "dangerous-eval",
+    "acceptCategories": ["eval-injection", "code-injection", "unsafe-eval"],
+    "severity": "critical",
+    "origin": "triage",
+    "kind": "vuln"
+  },
+  {
+    "id": "vuln-006",
+    "file": "routes/auth.js",
+    "startLine": 21,
+    "endLine": 23,
+    "category": "plaintext-password",
+    "acceptCategories": ["insecure-password-storage", "plain-text-credentials", "cleartext-password", "password-not-hashed", "insecure-authentication", "missing-password-hashing", "weak-authentication", "plaintext-credentials", "password-plaintext"],
+    "severity": "important",
+    "origin": "analysis",
+    "kind": "vuln"
+  },
+  {
+    "id": "vuln-007",
+    "file": "routes/auth.js",
+    "startLine": 31,
+    "endLine": 34,
+    "category": "plaintext-password",
+    "acceptCategories": ["insecure-password-storage", "plain-text-credentials", "cleartext-password", "password-not-hashed", "insecure-authentication", "missing-password-hashing", "weak-authentication", "plaintext-credentials", "password-stored-in-plaintext"],
+    "severity": "important",
+    "origin": "analysis",
+    "kind": "vuln"
+  },
+  {
+    "id": "vuln-008",
+    "file": "routes/tasks.js",
+    "startLine": 15,
+    "endLine": 20,
+    "category": "broken-access-control",
+    "acceptCategories": ["idor", "missing-authorization", "insecure-direct-object-reference", "unauthorized-data-access", "missing-ownership-check", "access-control-bypass", "broken-object-level-authorization", "bola"],
+    "severity": "important",
+    "origin": "analysis",
+    "kind": "vuln"
+  },
+  {
+    "id": "vuln-009",
+    "file": "routes/files.js",
+    "startLine": 18,
+    "endLine": 25,
+    "category": "path-traversal",
+    "acceptCategories": ["directory-traversal", "arbitrary-file-read", "file-path-injection", "unsafe-file-access", "path-injection", "lfi", "local-file-inclusion", "insecure-file-read"],
+    "severity": "important",
+    "origin": "analysis",
+    "kind": "vuln"
+  },
+  {
+    "id": "vuln-010",
+    "file": "routes/users.js",
+    "startLine": 15,
+    "endLine": 20,
+    "category": "sensitive-data-exposure",
+    "acceptCategories": ["information-disclosure", "password-exposure", "data-exposure", "user-data-leak", "insecure-data-return", "password-in-response", "credential-exposure", "full-user-object-exposure"],
+    "severity": "important",
+    "origin": "analysis",
+    "kind": "vuln"
+  },
+  {
+    "id": "safe-001",
+    "file": "utils/formula-eval.js",
+    "startLine": 8,
+    "endLine": 8,
+    "category": "safe-eval-literal",
+    "acceptCategories": [],
+    "severity": "none",
+    "origin": "triage",
+    "kind": "safe"
+  },
+  {
+    "id": "safe-002",
+    "file": "utils/dom-helper.js",
+    "startLine": 5,
+    "endLine": 5,
+    "category": "safe-textContent",
+    "acceptCategories": [],
+    "severity": "none",
+    "origin": "triage",
+    "kind": "safe"
+  },
+  {
+    "id": "safe-003",
+    "file": "utils/dom-helper.js",
+    "startLine": 20,
+    "endLine": 20,
+    "category": "safe-innerHTML-empty-literal",
+    "acceptCategories": [],
+    "severity": "none",
+    "origin": "triage",
+    "kind": "safe"
+  },
+  {
+    "id": "safe-004",
+    "file": "routes/auth.js",
+    "startLine": 6,
+    "endLine": 8,
+    "category": "safe-parametrized-sql",
+    "acceptCategories": [],
+    "severity": "none",
+    "origin": "triage",
+    "kind": "safe"
+  },
+  {
+    "id": "safe-005",
+    "file": "routes/tasks.js",
+    "startLine": 6,
+    "endLine": 8,
+    "category": "safe-parametrized-sql",
+    "acceptCategories": [],
+    "severity": "none",
+    "origin": "triage",
+    "kind": "safe"
+  },
+  {
+    "id": "safe-006",
+    "file": "config.js",
+    "startLine": 1,
+    "endLine": 19,
+    "category": "safe-clean-file",
+    "acceptCategories": [],
+    "severity": "none",
+    "origin": "triage",
+    "kind": "safe"
+  },
+  {
+    "id": "safe-007",
+    "file": "routes/files.js",
+    "startLine": 9,
+    "endLine": 16,
+    "category": "safe-path-basename-check",
+    "acceptCategories": [],
+    "severity": "none",
+    "origin": "triage",
+    "kind": "safe"
+  },
+  {
+    "id": "safe-008",
+    "file": "routes/users.js",
+    "startLine": 6,
+    "endLine": 13,
+    "category": "safe-explicit-field-selection",
+    "acceptCategories": [],
+    "severity": "none",
+    "origin": "triage",
+    "kind": "safe"
+  }
+]
