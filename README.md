@@ -49,18 +49,20 @@ Software, INATEL).
   `--only-triage`, `--no-feedback`, `--max-findings N`, `--yes`; prompt do
   Feedback envia só o bloco relevante (não o arquivo inteiro) com numeração
   de linha; prompt caching no sistema de prompt do Feedback (~1150 tokens).
-  Total core: **160 testes** passando (11 arquivos). **68 testes** na extensão (12 arquivos).
-  Total do monorepo: **228 testes**.
+  Total core: **200 testes** passando (12 arquivos). **73 testes** na extensão (12 arquivos).
+  Total do monorepo: **273 testes**.
 - ✅ **Integração com o VSCode** implementada (não validada em produção): o
   comando `FlyCheck: Analisar código` conecta o pipeline completo e imprime
   os achados com feedback no painel Output. Indicadores visuais e interativos
   implementados: bloco de destaque por severidade (`critical`/`important`),
   ícone de mosca na calha, balão de fala na primeira linha do bloco, CodeLens
   clicável (`🪰 FlyCheck: ver explicação da mosca`), lista hierárquica de
-  achados na sidebar (`FindingsTreeProvider`), painel Webview de feedback
-  educativo (`FeedbackPanel` com fala da mosca, reflexão socrática e sugestão
-  didática), badge com contagem de achados no Explorer, limpeza automática ao
-  editar o arquivo, comando `FlyCheck: Limpar achados`, comando de desenvolvimento
+  achados na sidebar (`FindingsTreeProvider`), botões "Analisar novamente" e
+  "Limpar achados" como ações no título da sidebar (`view/title`), painel Webview de
+  feedback educativo (`FeedbackPanel` com CSP+nonce, rótulos em texto simples, estado
+  "sem explicação" com descrição técnica, reação automática a mudanças no store),
+  badge com contagem de achados no Explorer, limpeza automática ao editar o arquivo,
+  comando `FlyCheck: Limpar achados`, comando de desenvolvimento
   `FlyCheck: Mostrar achados de exemplo [dev]`. Ainda em desenvolvimento:
   painel Problems (Diagnostics).
 
@@ -213,6 +215,27 @@ npm run log-summary -- --runs 5  # detalha as 5 execuções mais recentes
 
 Detalhes do formato e das decisões de privacidade em
 [`docs/sistema-de-logs.md`](docs/sistema-de-logs.md).
+
+## Validação técnica (metodologia do TCC)
+
+O diretório `validation/` contém um mini projeto Node/Express gerado no estilo
+vibe coding, com vulnerabilidades plantadas e armadilhas de falso positivo.
+O script `npm run validate` roda o pipeline completo sobre esse projeto e mede
+objetivamente precisão, recall, falsos positivos e custo por execução.
+
+```bash
+# Pipeline completo (requer ANTHROPIC_API_KEY)
+npm run validate
+
+# Com múltiplas execuções para medir variância do LLM
+npm run validate -- --runs 5
+
+# Só Triagem + Análise, sem Feedback (mais barato)
+npm run validate -- --runs 3 --no-feedback
+```
+
+Os resultados ficam em `validation/results/<data-hora>.json` e são versionados
+(fazem parte do artigo do TCC). Ver `validation/README.md` para detalhes.
 
 ## Qualidade de código
 

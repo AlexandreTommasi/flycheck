@@ -452,6 +452,20 @@ describe("isDefensiveCategory", () => {
     expect(isDefensiveCategory("exposed-secret")).toBe(false);
     expect(isDefensiveCategory("business-logic-flaw")).toBe(false);
   });
+
+  it("security exception: auth/access-control categories are NOT defensive even with 'missing-' prefix", () => {
+    expect(isDefensiveCategory("missing-authentication-check")).toBe(false);
+    expect(isDefensiveCategory("missing-authorization")).toBe(false);
+    expect(isDefensiveCategory("missing-ownership-check")).toBe(false);
+    expect(isDefensiveCategory("missing-access-control")).toBe(false);
+    expect(isDefensiveCategory("missing-csrf-protection")).toBe(false);
+    expect(isDefensiveCategory("missing-privilege-check")).toBe(false);
+    expect(isDefensiveCategory("missing-idor-check")).toBe(false);
+    // generic missing-* without auth term: still defensive
+    expect(isDefensiveCategory("missing-error-handling")).toBe(true);
+    expect(isDefensiveCategory("unhandled-rejection")).toBe(true);
+    expect(isDefensiveCategory("missing-null-check")).toBe(true);
+  });
 });
 
 describe("applyDefensiveFilter", () => {
@@ -689,6 +703,16 @@ describe("postProcessFindings", () => {
     expect(findings).toHaveLength(1); // only triage survives
     expect(findings[0]!.origin).toBe("triage");
     expect(discardedByCategory.get("missing-error-handling")).toBe(1);
+  });
+
+  it("4f: 'missing-authentication-check' is kept even without triage overlap (security exception)", () => {
+    const authFinding = makeAnalysisFinding(FILE, "missing-authentication-check", "important", 15);
+
+    const { findings, discardedByCategory } = postProcessFindings([], [authFinding]);
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.category).toBe("missing-authentication-check");
+    expect(discardedByCategory.size).toBe(0);
   });
 
   it("4f: defensive finding WITH triage overlap is kept at original severity", () => {

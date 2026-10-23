@@ -10,6 +10,23 @@ const SEVERITY_ORDER: Record<Finding["severity"], number> = {
   important: 1,
 };
 
+// Security-critical terms: a category whose lowercase form contains ANY of these
+// substrings is NEVER defensive, even when its name starts with "missing-" or
+// another defensive prefix. These terms mark concrete access-control and
+// authentication failures, not generic robustness advice.
+// Checked BEFORE the prefix and exact-list tests.
+export const SECURITY_EXCEPTION_TERMS = [
+  "auth", // authentication, authorization
+  "access-control",
+  "permission",
+  "ownership",
+  "owner-check",
+  "idor",
+  "privilege",
+  "csrf",
+  "session",
+];
+
 // Deterministic noise filter: analysis findings in these categories (or matching
 // the prefix patterns) are discarded, unless a Triage finding in the same file
 // has overlapping line ranges (in which case the analysis finding is kept at its
@@ -48,6 +65,12 @@ const DEFENSIVE_PREFIXES = [
 ];
 
 export function isDefensiveCategory(category: string): boolean {
+  const lower = category.toLowerCase();
+  // Security exception checked first: auth/access-control categories are NEVER
+  // defensive even when they start with a defensive prefix like "missing-".
+  if (SECURITY_EXCEPTION_TERMS.some((term) => lower.includes(term))) {
+    return false;
+  }
   return (
     DEFENSIVE_CATEGORIES.has(category) ||
     DEFENSIVE_PREFIXES.some((prefix) => category.startsWith(prefix))

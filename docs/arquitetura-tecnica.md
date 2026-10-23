@@ -13,6 +13,12 @@ flycheck/
 ├── packages/
 │   ├── core/        ← lógica de análise pura (sem VSCode)
 │   └── extension/   ← extensão VSCode (usa core)
+├── validation/      ← validação técnica para o TCC
+│   ├── project/     ← mini projeto com vulnerabilidades plantadas
+│   ├── EXPECTED.md  ← gabarito legível
+│   ├── expected.json ← gabarito em formato de máquina
+│   ├── results/     ← resultados das execuções (versionado)
+│   └── README.md    ← como rodar e interpretar os resultados
 ├── docs/            ← documentação técnica do projeto
 ├── CLAUDE.md        ← contexto para desenvolvimento assistido por IA
 ├── README.md        ← visão geral do projeto
@@ -35,9 +41,9 @@ do VSCode — é uma biblioteca Node.js pura, testável de forma isolada.
 
 | Arquivo / Pasta          | O que faz |
 | ------------------------ | --------- |
-| `package.json`           | Declara o pacote `@flycheck/core`. Define scripts: `test`, `build`, `check`, `validate-triage`, `test-analysis-real`, `test-feedback-real`. Lista dependências: `@anthropic-ai/sdk`, `@babel/*`, `@secretlint/*`, `fast-glob`. |
+| `package.json`           | Declara o pacote `@flycheck/core`. Define scripts: `test`, `build`, `check`, `validate-triage`, `test-analysis-real`, `test-feedback-real`, `validate`. Lista dependências: `@anthropic-ai/sdk`, `@babel/*`, `@secretlint/*`, `fast-glob`. |
 | `tsconfig.json`          | Configuração TypeScript do core. Estende `tsconfig.base.json` da raiz. |
-| `vitest.config.ts`       | Configuração do Vitest. Inclui `src/**/*.test.ts`, exclui `node_modules`, `dist` e `test-scenarios`. |
+| `vitest.config.ts`       | Configuração do Vitest. Inclui `src/**/*.test.ts` e `scripts/**/*.test.ts`, exclui `node_modules`, `dist` e `test-scenarios`. |
 | `.env.example`           | Template de variáveis de ambiente. Contém `ANTHROPIC_API_KEY`. Copiar para `.env` antes de rodar `test-analysis-real`. |
 | `src/index.ts`           | Ponto de entrada público do pacote. Re-exporta tudo de `types`, `triage`, `analysis`, `feedback`, `providers` e `logging`. |
 | `logs/`                  | **Não versionado** (`.gitignore`). Gerado em tempo de execução: `runs.jsonl` (resumo por execução) e `errors.jsonl` (erros detalhados). Ver [`docs/sistema-de-logs.md`](sistema-de-logs.md). |
@@ -113,9 +119,9 @@ sutis que análise estática não detecta.
 
 | Arquivo        | O que faz |
 | -------------- | --------- |
-| `index.ts`     | **Ponto de entrada do agente.** Exporta `analyzeProject`, `postProcessFindings`, `applyDefensiveFilter`, `deduplicateByRange`, `isDefensiveCategory`, `DEFENSIVE_CATEGORIES`, `TRIAGE_CRITICAL_CATEGORIES`. `analyzeProject` percorre os arquivos em série: lê o conteúdo, chama `provider.analyzeCode`, mapeia os `RawFinding[]` para `Finding[]` (com `expandToBlock` e deduplicação por id), e retorna os achados ordenados por severidade e depois por linha — sem limite por arquivo. Uma falha do provider é reportada via `onError` como `api-exception` e relançada. `postProcessFindings(triageFindings, analysisFindings)` é a função canônica de pós-processamento: aplica `applyDefensiveFilter` (descarta achados de categorias defensivas sem sobreposição de linha com triagem, registrando em `discardedByCategory`; cappa `"critical"` fora das categorias da Triagem para `"important"`) e depois `deduplicateByRange` (remove sobreposições de linha). Retorna `{ findings, discardedByCategory, cappedCriticalByCategory }`. É chamada tanto pelo runner CLI quanto pela extensão, garantindo comportamento idêntico. FlyCheck exibe apenas falhas concretas (`critical` e `important`) — não há severidade `"suggestion"`. |
+| `index.ts`     | **Ponto de entrada do agente.** Exporta `analyzeProject`, `postProcessFindings`, `applyDefensiveFilter`, `deduplicateByRange`, `isDefensiveCategory`, `DEFENSIVE_CATEGORIES`, `SECURITY_EXCEPTION_TERMS`, `TRIAGE_CRITICAL_CATEGORIES`. `analyzeProject` percorre os arquivos em série: lê o conteúdo, chama `provider.analyzeCode`, mapeia os `RawFinding[]` para `Finding[]` (com `expandToBlock` e deduplicação por id), e retorna os achados ordenados por severidade e depois por linha — sem limite por arquivo. Uma falha do provider é reportada via `onError` como `api-exception` e relançada. `postProcessFindings(triageFindings, analysisFindings)` é a função canônica de pós-processamento: aplica `applyDefensiveFilter` (descarta achados de categorias defensivas sem sobreposição de linha com triagem, registrando em `discardedByCategory`; cappa `"critical"` fora das categorias da Triagem para `"important"`) e depois `deduplicateByRange` (remove sobreposições de linha). Retorna `{ findings, discardedByCategory, cappedCriticalByCategory }`. **Regra de exceção de segurança:** `isDefensiveCategory` verifica primeiro se a categoria contém algum dos termos de `SECURITY_EXCEPTION_TERMS` ("auth", "access-control", "permission", "ownership", "idor", "privilege", "csrf", "session") — se sim, retorna `false` imediatamente, nunca descartando falhas de autenticação/autorização/controle de acesso mesmo que a categoria comece com "missing-". É chamada tanto pelo runner CLI quanto pela extensão, garantindo comportamento idêntico. FlyCheck exibe apenas falhas concretas (`critical` e `important`) — não há severidade `"suggestion"`. |
 | `prompt.ts`    | Exporta `buildPrompt(code, triageFindings, fileName)`. Monta o prompt enviado ao LLM: inclui o código completo com numeração de linhas, a lista de achados já encontrados pela triagem (para o modelo não repetir), instruções de calibração de severidade e filtro de ruído (apenas `"critical"` e `"important"`, sem `"suggestion"`), e instrução para chamar `report_findings` com os problemas encontrados. |
-| `index.test.ts`| **43 testes** no arquivo. Cobre: mapeamento para `Finding`, lista vazia, múltiplos arquivos, filtragem por arquivo, `api-exception` com relançamento, operação sem `onError`, bounds inválidos, `expandToBlock`, deduplicação por id; sem limite por arquivo (6+ achados passam todos); ordenação por severidade depois por linha; `isDefensiveCategory` (exact match, prefix, categorias removidas não são defensivas); `applyDefensiveFilter` (descarte de defensivos sem sobreposição, conservação com sobreposição, cap de critical, prefixos defensivos, contagem por categoria); `deduplicateByRange` (sobreposição de linhas, tiebreaker triage > analysis, arquivos distintos, adjacência); `postProcessFindings` (pass-through de triagem, descarte de defensivos e registro em `discardedByCategory`, 4 categorias removidas não são defensivas, defensivo COM sobreposição mantido); `getProvider` para os 3 providers. |
+| `index.test.ts`| **45 testes** no arquivo. Cobre: mapeamento para `Finding`, lista vazia, múltiplos arquivos, filtragem por arquivo, `api-exception` com relançamento, operação sem `onError`, bounds inválidos, `expandToBlock`, deduplicação por id; sem limite por arquivo (6+ achados passam todos); ordenação por severidade depois por linha; `isDefensiveCategory` (exact match, prefix, categorias removidas, exceção de segurança para "missing-authentication-check" e similares); `applyDefensiveFilter` (descarte de defensivos sem sobreposição, conservação com sobreposição, cap de critical, prefixos defensivos, contagem por categoria); `deduplicateByRange` (sobreposição de linhas, tiebreaker triage > analysis, arquivos distintos, adjacência); `postProcessFindings` (pass-through de triagem, descarte de defensivos e registro em `discardedByCategory`, exceção de segurança — "missing-authentication-check" mantido sem sobreposição de triagem, 4 categorias removidas não são defensivas, defensivo COM sobreposição mantido); `getProvider` para os 3 providers. |
 
 Para detalhes ver [`docs/agentes/analise-contextual.md`](agentes/analise-contextual.md).
 
@@ -190,6 +196,8 @@ Não fazem parte da biblioteca publicada. Usados em desenvolvimento local.
 | `validate-triage.ts`      | Valida o Agente de Triagem contra os cenários de `test-scenarios/`. Dois modos: **cenários** (sem argumento) — compara resultado com o esperado (positivo/negativo) e imprime tabela; **scan livre** (`--path <dir>`) — varre qualquer pasta e imprime os achados. |
 | `test-analysis-real.ts`   | Teste manual do Agente de Análise Contextual contra a API real da Anthropic. Dois modos: fixtures internas (sem argumento) ou qualquer pasta (`--path <dir>`). Requer `ANTHROPIC_API_KEY` no `.env`. **Não roda no CI.** |
 | `test-feedback-real.ts`   | Teste manual do Agente de Feedback Educativo. Dois modos: **fixtures** (sem argumento) — smoke test com 2 achados; **scan livre** (`--path <dir>`) — pipeline completo contra qualquer pasta. Importa lógica de `pipeline-runner.ts`. Requer `ANTHROPIC_API_KEY`. **Não roda no CI.** |
+| `validate.ts`             | **Script de validação técnica** (`npm run validate`). Roda o pipeline completo contra `validation/project`, casa os achados com o gabarito em `validation/expected.json` e calcula precisão, recall, FP/FN, custo e tempo. Aceita `--runs N` (média e desvio padrão de N execuções) e `--no-feedback` (pula o agente de feedback para rodadas mais baratas). Salva em `validation/results/<timestamp>.json`. Exporta `matchRun`, `computeMetrics`, `aggregateRuns` para os testes automatizados (sem API). **Não roda no CI** (requer `ANTHROPIC_API_KEY`). |
+| `validate.test.ts`        | **30 testes da lógica de validação.** Cobre: casamento achado × gabarito nos dois modos (`strict` e `location`) com TP, FP, FN, `acceptCategories` e trecho safe; cálculo de precisão/recall por origem (triage vs analysis); agregação de N execuções (média, desvio padrão, taxa de detecção por vuln); e sanidade do `expected.json` (arquivos e linhas existem em `validation/project`). |
 
 ---
 
@@ -222,6 +230,28 @@ Nomenclatura: `<categoria>.<tipo>.js`
 
 ---
 
+## `validation/` — Validação técnica
+
+Mini projeto Node/Express gerado no estilo vibe coding, usado para medir a qualidade do pipeline com uma metodologia objetiva e reproduzível.
+
+| Arquivo / Pasta    | O que contém |
+| ------------------ | ------------ |
+| `project/config.js`        | Arquivo limpo: todas as credenciais lidas de `process.env`. Nenhum achado esperado. |
+| `project/db.js`            | Slack bot token hardcoded (`xoxb-...`) → **exposed-secret** (triagem). |
+| `project/server.js`        | `rejectUnauthorized: false` no objeto `tlsOptions` → **tls-disabled** (triagem). |
+| `project/routes/auth.js`   | Query SQL montada por concatenação → **sql-injection** (triagem); comparação e armazenamento de senha em texto puro → **plaintext-password** (análise). Contém também consulta parametrizada segura (armadilha de FP). |
+| `project/routes/tasks.js`  | GET `/:id` sem verificação de dono → **broken-access-control/IDOR** (análise). Contém query parametrizada segura (armadilha de FP). |
+| `project/utils/dom-helper.js`  | `innerHTML = task.description` → **unsafe-innerHTML** (triagem). Contém `textContent` (FP trap) e `innerHTML = ''` com literal vazia (FP trap). |
+| `project/utils/formula-eval.js`| `eval(expression)` com variável dinâmica → **dangerous-eval** (triagem). Contém `eval('Math.PI')` com literal (FP trap). |
+| `EXPECTED.md`              | Gabarito em tabela Markdown. Descreve cada vuln esperada e os trechos seguros que não devem gerar achado. |
+| `expected.json`            | Gabarito em formato de máquina. Cada entrada tem `id`, `file`, `startLine`, `endLine`, `category`, `acceptCategories` (nomes equivalentes que o LLM pode usar), `origin`, `kind` (`vuln`/`safe`). |
+| `results/`                 | Versionado. Cada execução de `npm run validate` salva `<timestamp>.json` com dois conjuntos de métricas (`strict` e `location`) lado a lado, custo, tokens e, com `--runs N > 1`, média e desvio padrão de cada métrica. Rodadas únicas incluem `rawFindings` para diagnóstico. |
+| `README.md`                | Como rodar, custo estimado, como interpretar o JSON de resultado, algoritmo de casamento. |
+
+**Script:** `packages/core/scripts/validate.ts` — roda o pipeline completo sobre `validation/project` e calcula dois conjuntos de métricas lado a lado: **strict** (arquivo + linhas + categoria em `acceptCategories`, critério principal) e **location** (arquivo + linhas, ignora categoria — revela se o modelo encontrou o local certo com nome errado). Ambos computam TP/FP/FN, precisão e recall gerais e por origem, FPs em regiões safe, custo e tempo. Com `--runs N`: média, desvio padrão e taxa de detecção por vuln. Com `--no-feedback`: pula o Agente de Feedback (mais barato). Rodada única também salva `rawFindings` no JSON de resultado para diagnóstico manual. Exporta `matchRun` (aceita `mode: "location" | "strict"`), `computeMetrics`, `aggregateRuns` e os tipos centrais para testes automáticos.
+
+---
+
 ## `packages/extension` — Extensão VSCode
 
 Integra o pipeline do `@flycheck/core` ao editor VSCode: store centralizado de
@@ -232,20 +262,20 @@ limpeza automática ao editar.
 | ----------------------------------------- | --------- |
 | `src/extension.ts`                        | **Entry point da extensão.** `activate` inicializa os context keys (`flycheck.devMode`, `flycheck.emptyState`, `flycheck.scanning`), instancia todos os componentes e registra os comandos. Mantém `flycheck.emptyState` sincronizado com o `findingsStore` via `onDidChange`. Limpa achados obsoletos via `onDidChangeTextDocument`. |
 | `src/store/findingsStore.ts`              | **Store centralizado de achados.** `FindingsStore` (singleton `findingsStore`) mantém `Map<uri, { findings, feedbacks }>`. API: `setResults(findings, feedbacks, workspaceRoot)`, `getForFile`, `getAllFiles`, `clearFile`, `clearAll`, `onDidChange` (dispara `vscode.Uri[]`). Resolve caminhos relativos para URI absoluta via `resolveToUri` (normaliza separadores Windows). |
-| `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Executa o pipeline completo: `scanWorkspace` → `analyzeProject` → `postProcessFindings` (filtro defensivo + dedup por linha) → `generateFeedback`. Guard `isScanning` bloqueia segundo clique. Se `discardedTotal > 0`, imprime no Output a contagem e as categorias descartadas. Ao final, chama `findingsStore.setResults(allFindings, feedbacks, rootPath)`. Gerencia `flycheck.scanning` via `setContext`. O `runId` é impresso no Output para cruzar com os logs. |
+| `src/commands/scanWorkspace.ts`           | Registra `flycheck.scanWorkspace`. Obtém `rootPath` de `workspace.workspaceFolders[0]` (independente de editor ativo). Sem pasta aberta: exibe "Abra uma pasta no VSCode para o FlyCheck analisar.". Com múltiplas pastas: analisa a primeira e registra aviso no Output. Executa o pipeline completo: `scanWorkspace` → `analyzeProject` → `postProcessFindings` (filtro defensivo + dedup por linha) → `generateFeedback`. Guard `isScanning` bloqueia segundo clique. Se `discardedTotal > 0`, imprime no Output a contagem e as categorias descartadas. Ao final, chama `findingsStore.setResults(allFindings, feedbacks, rootPath)`. Gerencia `flycheck.scanning` via `setContext`. O `runId` é impresso no Output para cruzar com os logs. |
 | `src/commands/clearFindings.ts`           | Registra `flycheck.clearFindings`. Chama `findingsStore.clearAll()`, que dispara `onDidChange` e atualiza `flycheck.emptyState` automaticamente. |
 | `src/commands/debugLoadSample.ts`         | Registra `flycheck.debug.loadSample` (`[dev]`). Carrega 3 achados fictícios (critical, important, important) com feedbacks no arquivo atualmente aberto. Não chama a API. Exige editor ativo. |
 | `src/commands/showFeedback.ts`           | Registra `flycheck.showFeedback`. Abre e seleciona o trecho de código correspondente no editor e abre/atualiza o painel WebView `FeedbackPanel`. |
-| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — 7 tipos de decoração: 3 blocos de fundo (uma por severidade), ícone no gutter (1 tipo) e 3 balões de fala (uma por severidade). O balão usa `after` pseudo-elemento com fundo sólido, texto contrastante e cantos arredondados via `textDecoration` (não é API oficial — isolado na constante `BUBBLE_CSS`). Texto gerado por `buildBalloonText` (primeira frase da flySpeech truncada em 90 caracteres, ou categoria·severidade em português como fallback). Exporta `toEditorRange` e `buildBalloonText`. |
+| `src/decorations/flyDecorator.ts`         | `FlyDecorator` — 7 tipos de decoração: 3 blocos de fundo (uma por severidade), ícone no gutter (1 tipo, SVG `media/fly.svg`) e 3 balões de fala (uma por severidade). O balão usa `after` pseudo-elemento com fundo sólido, texto contrastante e cantos arredondados via `textDecoration` (não é API oficial — isolado na constante `BUBBLE_CSS`). Texto gerado por `buildBalloonText` (primeira frase da flySpeech truncada em 70 caracteres, ou categoria·severidade em português como fallback). **O texto do balão não inclui emoji de mosca** (diferente do CodeLens). Exporta `toEditorRange` e `buildBalloonText`. |
 | `src/decorations/flyCodeLens.ts`          | `FlyCodeLensProvider` — implementa `vscode.CodeLensProvider`. Posiciona um CodeLens clicável ("🪰 FlyCheck: ver explicação da mosca") na primeira linha de cada bloco com achado, disparando `flycheck.showFeedback`. Reage ao store. |
 | `src/decorations/flyFileDecoration.ts`    | `FlyFileDecorationProvider` — implementa `vscode.FileDecorationProvider`. Exibe badge com contagem (máx. "9+") e cor pela severidade máxima do arquivo na árvore do Explorer. Propaga para pastas pai via `propagate: true`. |
 | `src/diagnostics/findingsDiagnostics.ts`  | `FindingsDiagnostics` — alimenta o painel "Problems" do VSCode (`DiagnosticCollection`). Scaffold; será conectado ao store em sprint futura. |
 | `src/sidebar/findingsTreeProvider.ts`     | `FindingsTreeProvider` — provedor de dados para a `TreeView` `flycheck.findingsView`. Implementa árvore em dois níveis (arquivos na raiz e achados como filhos), conectado ao `findingsStore`. Cada achado traz severidade, tooltip com `flySpeech` e clique que abre o código e o painel de feedback. |
-| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — painel WebView lateral com feedback educativo do FlyCheck. Singleton com suporte a `update`. Renderiza a fala da mosca (`flySpeech`), pergunta socrática (`socraticQuestion`), sugestão didática (`suggestedFix`) e botão para navegar até a linha no editor. |
+| `src/webview/feedbackPanel.ts`            | `FeedbackPanel` — painel WebView lateral com feedback educativo do FlyCheck. Singleton com suporte a `update`. Renderiza "O que a mosca viu" (`flySpeech`), "Para pensar" (`socraticQuestion`), "Como corrigir" (`suggestedFix`) e botão para navegar até a linha no editor. Estado "sem feedback": exibe aviso + "Descrição técnica" (`technicalDescription`) sem seções socrática/correção. Estado "achado removido": exibe mensagem quando o `id` do achado atual desaparece do store. Assina `findingsStore.onDidChange` e atualiza automaticamente (ou mostra a mensagem de remoção). Aplica CSP com nonce aleatório (`crypto.randomBytes`) a cada renderização; atributo `nonce` no `<script>`. |
 | `assets/icon.svg`                         | Ícone da extensão na barra de atividade (a mosca com `fill="currentColor"`). |
 | `media/fly-light.svg` / `fly-dark.svg`    | Ícones 16 px do botão `scanWorkspace` na view/title (#424242 / #C5C5C5). |
 | `.vscode/launch.json`                     | Configuração F5 para rodar a extensão em `ExtensionMode.Development`. |
-| `package.json`                            | Manifesto VSCode. Define 3 blocos de `viewsWelcome`, `menus.commandPalette`, os três comandos, 18 tokens de cor (`contributes.colors` — 12 para blocos/badges/ruler e 6 para balões de fala: `*.bubble.background` e `*.bubble.foreground` por severidade, sobrescrevíveis no `settings.json`) e configuração BYOK. |
+| `package.json`                            | Manifesto VSCode. Define 3 blocos de `viewsWelcome` (estados: vazio, analisando, com achados), `menus.commandPalette`, `menus.view/title` (botões "Analisar novamente" e "Limpar achados" visíveis quando `!flycheck.emptyState && !flycheck.scanning`), os quatro comandos, 18 tokens de cor (`contributes.colors` — 12 para blocos/badges/ruler e 6 para balões de fala: `*.bubble.background` e `*.bubble.foreground` por severidade, sobrescrevíveis no `settings.json`) e configuração BYOK. |
 
 ### Estados da sidebar (`viewsWelcome`)
 
@@ -255,9 +285,11 @@ O conteúdo da view muda de acordo com três context keys:
 |--------|--------|---------|
 | **Vazio** (inicial) | `flycheck.emptyState && !flycheck.scanning` | Texto de boas-vindas + botão "Analisar código" + seção dev |
 | **Analisando** | `flycheck.scanning` | Mensagem de progresso + seção dev |
-| **Com achados** | `!flycheck.emptyState && !flycheck.scanning` | Texto de resultado + botões "Analisar novamente" e "Limpar achados" + seção dev |
+| **Com achados** | `!flycheck.emptyState && !flycheck.scanning` | Texto de resultado + seção dev |
 
 A seção dev (botão "Carregar achados de exemplo") está embutida em cada bloco e aparece sempre que `flycheck.devMode` for `true` (atualmente sempre ativo).
+
+Quando há achados (`!flycheck.emptyState && !flycheck.scanning`), os botões **Analisar novamente** (ícone da mosca) e **Limpar achados** (`$(clear-all)`) também ficam visíveis como ações no título da view (`contributes.menus["view/title"]`).
 
 ### Como adicionar um novo botão à sidebar
 
@@ -307,7 +339,10 @@ packages/extension/src/commands/scanWorkspace.ts
         ├──► postProcessFindings(triageFindings, rawAnalysisFindings) ← src/analysis/index.ts
         │         │
         │         ├──► applyDefensiveFilter(analysisFindings, triageFindings)
-        │         │         └──► descarta achados defensivos sem sobreposição de linha com triagem
+        │         │         └──► 1. exceção de segurança: categorias com "auth", "access-control",
+        │         │                   "permission", "ownership", "idor", "privilege", "csrf",
+        │         │                   "session" NUNCA são defensivas — passam sem descarte
+        │         │              2. descarta outras categorias defensivas sem sobreposição de triagem
         │         │              registra categorias descartadas em discardedByCategory
         │         │              cappa "critical" fora das categorias da Triagem → "important"
         │         └──► deduplicateByRange([...triage, ...filteredAnalysis])

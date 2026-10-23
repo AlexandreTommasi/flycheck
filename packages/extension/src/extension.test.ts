@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as vscode from "vscode";
 import { activate, deactivate } from "./extension";
-import { window } from "./__mocks__/vscode";
+import { window, commands } from "./__mocks__/vscode";
 
 describe("extension lifecycle", () => {
   it("activate registra os componentes e comandos em context.subscriptions", () => {
@@ -32,5 +32,31 @@ describe("extension lifecycle", () => {
 
   it("deactivate executa sem erros", () => {
     expect(() => deactivate()).not.toThrow();
+  });
+
+  it("flycheck.devMode é true quando extensionMode é Development", () => {
+    vi.clearAllMocks();
+    const context = {
+      subscriptions: [],
+      extensionUri: vscode.Uri.file("/ext"),
+      extensionMode: vscode.ExtensionMode.Development,
+    } as unknown as vscode.ExtensionContext;
+
+    activate(context);
+
+    expect(commands.executeCommand).toHaveBeenCalledWith("setContext", "flycheck.devMode", true);
+  });
+
+  it("flycheck.devMode é false quando extensionMode não é Development", () => {
+    vi.clearAllMocks();
+    const context = {
+      subscriptions: [],
+      extensionUri: vscode.Uri.file("/ext"),
+      extensionMode: vscode.ExtensionMode.Production,
+    } as unknown as vscode.ExtensionContext;
+
+    activate(context);
+
+    expect(commands.executeCommand).toHaveBeenCalledWith("setContext", "flycheck.devMode", false);
   });
 });

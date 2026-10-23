@@ -19,7 +19,11 @@ import { findingsStore } from "./store/findingsStore";
 
 export function activate(context: vscode.ExtensionContext): void {
   // Context keys drive visibility of menu items and welcome-view buttons (package.json).
-  void vscode.commands.executeCommand("setContext", "flycheck.devMode", true);
+  void vscode.commands.executeCommand(
+    "setContext",
+    "flycheck.devMode",
+    context.extensionMode === vscode.ExtensionMode.Development
+  );
   void vscode.commands.executeCommand("setContext", "flycheck.emptyState", true);
   void vscode.commands.executeCommand("setContext", "flycheck.scanning", false);
 

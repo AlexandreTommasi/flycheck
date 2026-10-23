@@ -46,7 +46,7 @@ describe("buildBalloonText", () => {
           "Pousei aqui porque encontrei uma chave de API da Anthropic exposta diretamente no código-fonte.",
       }
     );
-    expect(text).toBe("🪰 Encontrei uma chave de API da Anthropic exposta diretamente no…");
+    expect(text).toBe("Encontrei uma chave de API da Anthropic exposta diretamente no…");
   });
 
   it("eval com analogia — corta no primeiro ' — ', descarta a parte após", () => {
@@ -57,7 +57,7 @@ describe("buildBalloonText", () => {
           "Pousei aqui porque esse eval executa qualquer texto como código — como dar a um estranho a chave da sua casa",
       }
     );
-    expect(text).toBe("🪰 Esse eval executa qualquer texto como código");
+    expect(text).toBe("Esse eval executa qualquer texto como código");
   });
 
   it("texto longo sem pontuação — trunca na última palavra antes do limite", () => {
@@ -68,7 +68,7 @@ describe("buildBalloonText", () => {
           "O código abre uma porta de rede sem autenticação para qualquer cliente que se conectar",
       }
     );
-    expect(text).toBe("🪰 O código abre uma porta de rede sem autenticação para qualquer…");
+    expect(text).toBe("O código abre uma porta de rede sem autenticação para qualquer…");
   });
 
   it("só o prefixo — fallback para categoria e severidade em português", () => {
@@ -78,7 +78,7 @@ describe("buildBalloonText", () => {
     );
     expect(text).toContain("exposed-secret");
     expect(text).toContain("crítico");
-    expect(text.startsWith("🪰")).toBe(true);
+    expect(text.startsWith("🪰")).toBe(false);
   });
 
   it("flySpeech vazia — fallback para categoria e severidade em português", () => {
@@ -88,7 +88,7 @@ describe("buildBalloonText", () => {
     );
     expect(text).toContain("sql-injection");
     expect(text).toContain("importante");
-    expect(text.startsWith("🪰")).toBe(true);
+    expect(text.startsWith("🪰")).toBe(false);
   });
 });
 

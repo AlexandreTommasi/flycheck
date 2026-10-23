@@ -8,9 +8,7 @@ export function toEditorRange(startLine: number, endLine: number, lineCount: num
   return new vscode.Range(clampedStart, 0, clampedEnd, Number.MAX_SAFE_INTEGER);
 }
 
-const FLY_ICON = "🪰";
-
-/** Maximum length of the speech portion displayed in the balloon (excluding the icon prefix). */
+/** Maximum length of the speech portion displayed in the balloon. */
 const BALLOON_MAX_LENGTH = 70;
 
 // NOTE: `textDecoration` is used here to inject `border-radius`, `padding` and `border`
@@ -56,7 +54,7 @@ export function buildBalloonText(
 
   const fallback = (): string => {
     const sev = severityPt[finding.severity] ?? finding.severity;
-    return `${FLY_ICON} ${finding.category} · ${sev}`;
+    return `${finding.category} · ${sev}`;
   };
 
   if (!feedback || !feedback.flySpeech.trim()) return fallback();
@@ -88,7 +86,7 @@ export function buildBalloonText(
       lastSpace > 0 ? sub.slice(0, lastSpace) + "…" : sub.slice(0, BALLOON_MAX_LENGTH - 1) + "…";
   }
 
-  return `${FLY_ICON} ${result}`;
+  return result;
 }
 
 /**
