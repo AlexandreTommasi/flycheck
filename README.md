@@ -9,6 +9,11 @@ técnico (estudantes iniciantes e criadores de MVP sem formação técnica em
 Projeto desenvolvido como Trabalho de Conclusão de Curso (Engenharia de
 Software, INATEL).
 
+## Material da pesquisa
+
+- `examples/` contém material da pesquisa com colegas, incluindo projetos de exemplo com falhas de segurança propositais.
+- Não execute esses projetos; eles existem apenas para demonstração e avaliação da extensão.
+
 ## Status atual
 
 - ✅ **Agente de Triagem** implementado: detecção de segredos expostos
