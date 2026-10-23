@@ -73,7 +73,7 @@ describe("registerScanWorkspaceCommand", () => {
     await handler();
 
     expect(window.showErrorMessage).toHaveBeenCalledWith(
-      "FlyCheck: nenhuma pasta de workspace aberta."
+      "Abra uma pasta no VSCode para o FlyCheck analisar."
     );
     expect(scanWorkspace).not.toHaveBeenCalled();
   });

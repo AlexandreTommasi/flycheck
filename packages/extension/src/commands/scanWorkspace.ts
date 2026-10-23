@@ -26,7 +26,7 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
 
     const rootPath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (!rootPath) {
-      void vscode.window.showErrorMessage("FlyCheck: nenhuma pasta de workspace aberta.");
+      void vscode.window.showErrorMessage("Abra uma pasta no VSCode para o FlyCheck analisar.");
       return;
     }
 
@@ -36,6 +36,11 @@ export function registerScanWorkspaceCommand(_context: vscode.ExtensionContext):
     outputChannel.clear();
     outputChannel.show();
     outputChannel.appendLine("FlyCheck: iniciando análise...");
+    if ((vscode.workspace.workspaceFolders?.length ?? 0) > 1) {
+      outputChannel.appendLine(
+        `Múltiplas pastas de workspace abertas. Analisando apenas a primeira: "${path.basename(rootPath)}".`
+      );
+    }
 
     // Only the folder NAME is logged — never the absolute path, which would
     // record the personal directory layout of whoever ran the analysis.
