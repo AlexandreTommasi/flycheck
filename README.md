@@ -44,18 +44,20 @@ Software, INATEL).
   `--only-triage`, `--no-feedback`, `--max-findings N`, `--yes`; prompt do
   Feedback envia só o bloco relevante (não o arquivo inteiro) com numeração
   de linha; prompt caching no sistema de prompt do Feedback (~1150 tokens).
-  Total core: **192 testes** passando (12 arquivos). **68 testes** na extensão (12 arquivos).
-  Total do monorepo: **260 testes**.
+  Total core: **200 testes** passando (12 arquivos). **73 testes** na extensão (12 arquivos).
+  Total do monorepo: **273 testes**.
 - ✅ **Integração com o VSCode** implementada (não validada em produção): o
   comando `FlyCheck: Analisar código` conecta o pipeline completo e imprime
   os achados com feedback no painel Output. Indicadores visuais e interativos
   implementados: bloco de destaque por severidade (`critical`/`important`),
   ícone de mosca na calha, balão de fala na primeira linha do bloco, CodeLens
   clicável (`🪰 FlyCheck: ver explicação da mosca`), lista hierárquica de
-  achados na sidebar (`FindingsTreeProvider`), painel Webview de feedback
-  educativo (`FeedbackPanel` com fala da mosca, reflexão socrática e sugestão
-  didática), badge com contagem de achados no Explorer, limpeza automática ao
-  editar o arquivo, comando `FlyCheck: Limpar achados`, comando de desenvolvimento
+  achados na sidebar (`FindingsTreeProvider`), botões "Analisar novamente" e
+  "Limpar achados" como ações no título da sidebar (`view/title`), painel Webview de
+  feedback educativo (`FeedbackPanel` com CSP+nonce, rótulos em texto simples, estado
+  "sem explicação" com descrição técnica, reação automática a mudanças no store),
+  badge com contagem de achados no Explorer, limpeza automática ao editar o arquivo,
+  comando `FlyCheck: Limpar achados`, comando de desenvolvimento
   `FlyCheck: Mostrar achados de exemplo [dev]`. Ainda em desenvolvimento:
   painel Problems (Diagnostics).
 
