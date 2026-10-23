@@ -641,7 +641,9 @@ async function main(): Promise<void> {
   console.log(`\nResults saved to ${relOut}`);
 }
 
-main().catch((err: unknown) => {
-  console.error("Validate script failed:", err instanceof Error ? err.message : String(err));
-  process.exit(1);
-});
+if (process.argv[1]?.endsWith("validate.ts") || process.argv[1]?.endsWith("validate.js")) {
+  main().catch((err: unknown) => {
+    console.error("Validate script failed:", err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  });
+}
