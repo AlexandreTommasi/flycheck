@@ -1,0 +1,23 @@
+# Tudo que o esbuild ja embutiu em dist/extension.js, ou que nao e necessario
+# em runtime, fica fora do .vsix.
+
+# Fontes e testes
+src/**
+tsconfig.json
+vitest.config.ts
+esbuild.mjs
+scripts/**
+.vscode/**
+
+# Source map: 5.5 MB que nao servem para o usuario final
+dist/**/*.map
+
+# O @flycheck/core e um workspace symlinkado em node_modules e JA esta embutido
+# no bundle. Sem esta linha, o vsce segue o symlink e empacota src/, dist/ e
+# test-scenarios/ do core inteiro — incluindo as fixtures com chaves falsas.
+node_modules/@flycheck/**
+
+# Ruido de build
+**/*.tsbuildinfo
+**/.DS_Store
+build/**

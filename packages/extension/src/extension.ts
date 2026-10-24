@@ -3,6 +3,11 @@ import { registerScanWorkspaceCommand } from "./commands/scanWorkspace";
 import { registerClearFindingsCommand } from "./commands/clearFindings";
 import { registerDebugLoadSampleCommand } from "./commands/debugLoadSample";
 import { registerShowFeedbackCommand } from "./commands/showFeedback";
+import {
+  refreshHasApiKeyContext,
+  registerClearApiKeyCommand,
+  registerConfigureApiKeyCommand,
+} from "./commands/configureApiKey";
 import { FlyDecorator } from "./decorations/flyDecorator";
 import { FlyFileDecorationProvider } from "./decorations/flyFileDecoration";
 import { FlyCodeLensProvider } from "./decorations/flyCodeLens";
@@ -84,6 +89,19 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(registerClearFindingsCommand());
   context.subscriptions.push(registerDebugLoadSampleCommand());
   context.subscriptions.push(registerShowFeedbackCommand(context));
+  context.subscriptions.push(registerConfigureApiKeyCommand(context));
+  context.subscriptions.push(registerClearApiKeyCommand(context));
+
+  // 8. Reflect whether a key is configured, so the sidebar welcome view can
+  //    offer "Configurar chave" instead of an analyse button that would fail.
+  void refreshHasApiKeyContext(context.secrets);
+  context.subscriptions.push(
+    context.secrets.onDidChange((event) => {
+      if (event.key.startsWith("flycheck.apiKey.")) {
+        void refreshHasApiKeyContext(context.secrets);
+      }
+    })
+  );
 }
 
 export function deactivate(): void {}

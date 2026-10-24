@@ -160,6 +160,7 @@ export enum ExtensionMode {
 export const window = {
   createOutputChannel: vi.fn(() => mockOutputChannel),
   showInformationMessage: vi.fn(),
+  showInputBox: vi.fn(),
   showWarningMessage: vi.fn(),
   showErrorMessage: vi.fn(),
   setStatusBarMessage: vi.fn((_msg: string, _timeout?: number) => ({ dispose: vi.fn() })),
@@ -208,3 +209,26 @@ export const languages = {
     dispose: vi.fn(),
   })),
 };
+
+/**
+ * In-memory stand-in for `vscode.SecretStorage`, so the API-key flows can be
+ * tested without the OS credential vault.
+ */
+export function createSecretStorageMock(initial: Record<string, string> = {}) {
+  const values = new Map(Object.entries(initial));
+  const emitter = new EventEmitter<{ key: string }>();
+
+  return {
+    values,
+    onDidChange: emitter.event,
+    get: vi.fn(async (key: string) => values.get(key)),
+    store: vi.fn(async (key: string, value: string) => {
+      values.set(key, value);
+      emitter.fire({ key });
+    }),
+    delete: vi.fn(async (key: string) => {
+      values.delete(key);
+      emitter.fire({ key });
+    }),
+  };
+}

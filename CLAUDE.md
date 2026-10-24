@@ -56,6 +56,19 @@ APIs do VSCode.
   orquestrador (`scripts/pipeline-runner.ts` na CLI,
   `commands/scanWorkspace.ts` na extensão), e a escrita fica concentrada em
   `src/logging/` — ver docs/sistema-de-logs.md.
+- **Chaves de API não são lidas pelo core.** `packages/core` nunca acessa a
+  `SecretStorage` do VSCode. A chave é injetada por construtor
+  (`new AnthropicProvider({ apiKey })` / `getProvider(name, { apiKey })`), com
+  `process.env` como fallback para os scripts de CLI. Quem lê a `SecretStorage`
+  é a extensão, em `src/secrets/apiKeyStore.ts`. Mesma razão do
+  `ErrorReporter`: manter o core testável fora do editor.
+- **O pacote da extensão (`.vsix`) é gerado por `npm run package`**, não por
+  `vsce package` direto. O monorepo hoista as dependências para a raiz, então
+  `packages/extension/node_modules` fica vazio; o script monta um staging com
+  o bundle e só os `@secretlint/*` (as únicas deps que não podem ser embutidas)
+  e instala a árvore lá. `npm run verify-vsix` confere o pacote gerado sem
+  abrir o editor. O `name` da extensão é `flycheck`, sem escopo — o `vsce`
+  rejeita nomes com `@escopo/`.
 - Testes com Vitest, um arquivo .test.ts ao lado de cada módulo.
 - Commits em português, seguindo Conventional Commits (feat:, fix:,
   chore:, test:).

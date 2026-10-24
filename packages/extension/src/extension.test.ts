@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import * as vscode from "vscode";
 import { activate, deactivate } from "./extension";
-import { window } from "./__mocks__/vscode";
+import { window, createSecretStorageMock } from "./__mocks__/vscode";
 
 describe("extension lifecycle", () => {
   it("activate registra os componentes e comandos em context.subscriptions", () => {
     const context = {
       subscriptions: [],
       extensionUri: vscode.Uri.file("/ext"),
+      secrets: createSecretStorageMock(),
     } as unknown as vscode.ExtensionContext;
 
     activate(context);
@@ -20,8 +21,9 @@ describe("extension lifecycle", () => {
 
     // store listener, sidebar tree view, findingsTreeProvider, diagnostics, decorator,
     // fileDecoProv, codeLensProvider reg, codeLensProvider, onDidChangeTextDocument,
-    // scanWorkspace, clearFindings, debugLoadSample, showFeedback
-    expect(context.subscriptions.length).toBe(13);
+    // scanWorkspace, clearFindings, debugLoadSample, showFeedback,
+    // configureApiKey, clearApiKey, secrets.onDidChange
+    expect(context.subscriptions.length).toBe(16);
 
     // Todas as assinaturas devem possuir o método dispose
     for (const sub of context.subscriptions) {

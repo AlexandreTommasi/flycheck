@@ -16,8 +16,7 @@ Software, INATEL).
   perigosos via análise de AST (eval, SQL injection, innerHTML não
   sanitizado, TLS desabilitado). 21 testes automatizados passando.
 - ✅ **Agente de Análise Contextual** implementado: usa LLM via sistema
-  BYOK (apenas Anthropic via variável `ANTHROPIC_API_KEY`; OpenAI e Google
-  são placeholders). Recebe o código e os achados da Triagem, identifica
+  BYOK (apenas Anthropic implementado; OpenAI e Google são placeholders). Recebe o código e os achados da Triagem, identifica
   problemas sutis via tool use estruturado. Após a análise,
   `postProcessFindings` aplica o filtro defensivo (descarta achados de
   categorias defensivas sem sobreposição com a triagem, registrando em
@@ -44,8 +43,16 @@ Software, INATEL).
   `--only-triage`, `--no-feedback`, `--max-findings N`, `--yes`; prompt do
   Feedback envia só o bloco relevante (não o arquivo inteiro) com numeração
   de linha; prompt caching no sistema de prompt do Feedback (~1150 tokens).
-  Total core: **160 testes** passando (11 arquivos). **68 testes** na extensão (12 arquivos).
-  Total do monorepo: **228 testes**.
+- ✅ **Chave de API configurável na extensão** implementada: comando
+  `FlyCheck: Configurar chave` guarda a chave na `SecretStorage` do VSCode
+  (cofre de credenciais do sistema), com `FlyCheck: Remover chave` para
+  apagá-la. Não precisa mais de `.env` nem reiniciar o editor. Sem chave, a
+  análise oferece configurar em vez de falhar; se a API recusar a chave
+  (401/403), oferece reconfigurar. O `core` segue sem importar `vscode`: a
+  chave é injetada por construtor (`new AnthropicProvider({ apiKey })`), com
+  `process.env` como fallback para o CLI.
+  Total core: **170 testes** passando (12 arquivos). **102 testes** na extensão (14 arquivos).
+  Total do monorepo: **272 testes**.
 - ✅ **Integração com o VSCode** implementada (não validada em produção): o
   comando `FlyCheck: Analisar código` conecta o pipeline completo e imprime
   os achados com feedback no painel Output. Indicadores visuais e interativos
@@ -209,6 +216,46 @@ npm run log-summary -- --runs 5  # detalha as 5 execuções mais recentes
 Detalhes do formato e das decisões de privacidade em
 [`docs/sistema-de-logs.md`](docs/sistema-de-logs.md).
 
+## Gerando o .vsix instalável
+
+```bash
+npm run package        # gera build/flycheck-<versao>.vsix
+npm run verify-vsix    # confere o pacote sem abrir o VSCode
+```
+
+Instalar e testar num VSCode normal:
+
+```bash
+code --install-extension build/flycheck-0.0.1.vsix
+# para desinstalar: code --uninstall-extension flycheck.flycheck
+```
+
+Depois de instalar, abra qualquer projeto JS/TS, rode
+`FlyCheck: Configurar chave` e então `FlyCheck: Analisar código`. Não precisa
+de `.env` nem de variável de ambiente — a chave vai para o cofre do sistema.
+
+### Por que o empacotamento tem um passo de staging
+
+Este é um monorepo com npm workspaces, então as dependências ficam hoisted no
+`node_modules` da raiz e `packages/extension/node_modules` fica vazio. O
+esbuild embute o `@flycheck/core` e quase todo o resto em
+`dist/extension.js`, mas os pacotes `@secretlint/*` ficam externos de
+propósito: eles resolvem o caminho das regras via `import.meta.url` em runtime,
+e o bundling quebra essa resolução.
+
+`scripts/package.mjs` resolve isso montando uma pasta de staging com o bundle,
+os assets e um `package.json` que declara só os `@secretlint/*`, roda
+`npm install` lá (o npm monta a árvore completa, incluindo as transitivas) e
+só então chama o `vsce`. Sem isso o `.vsix` sairia sem o secretlint e a
+Triagem quebraria na máquina do usuário final.
+
+`scripts/verify-vsix.mjs` extrai o pacote gerado e, isolado do `node_modules`
+do repositório, confere três coisas: que nenhuma fonte ou fixture vazou, que o
+`@secretlint` carrega as regras e detecta um segredo de verdade, e que o bundle
+ativa sem erro. Isso não substitui instalar num editor — só o VSCode exercita a
+interface — mas pega a falha que mais dói: uma dependência ausente que só
+aparece longe de quem empacotou.
+
 ## Qualidade de código
 
 - **Lint**: `npm run lint` / `npm run lint:fix` (ESLint, incluindo uma regra
@@ -247,7 +294,8 @@ Detalhes do formato e das decisões de privacidade em
   estratégia de chamadas paralelas, contexto de código, como testar.
 - [`docs/agentes/integracao-vscode.md`](docs/agentes/integracao-vscode.md)
   — documentação da integração com o VSCode: comando `flycheck.scanWorkspace`,
-  como testar com F5, gestão provisória de chaves de API, próximos passos.
+  como testar com F5, configuração da chave de API via `SecretStorage`,
+  próximos passos.
 - [`docs/sistema-de-logs.md`](docs/sistema-de-logs.md) — sistema de logs do
   pipeline: formato dos dois arquivos, ligação por `runId`, decisões de
   privacidade, mascaramento de segredos e como ler o resumo agregado.

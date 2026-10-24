@@ -2,8 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Finding, SupportedLanguage } from "../types";
 import { buildPrompt } from "../analysis/prompt";
 import { FEEDBACK_SYSTEM_PROMPT, buildFeedbackUserContent } from "../feedback/prompt";
-import { MalformedResponseError, TruncatedResponseError } from "./errors";
-import type { AIProvider, RawFeedback, RawFinding, TokenUsage } from "./types";
+import { MalformedResponseError, MissingApiKeyError, TruncatedResponseError } from "./errors";
+import type { AIProvider, ProviderOptions, RawFeedback, RawFinding, TokenUsage } from "./types";
 
 // TODO: switch to a more capable model (e.g. claude-sonnet-5) before final submission
 const MODEL = "claude-haiku-4-5-20251001";
@@ -104,20 +104,36 @@ const PROVIDE_FEEDBACK_TOOL = {
 };
 
 export class AnthropicProvider implements AIProvider {
+  private readonly apiKey: string | undefined;
+
+  /**
+   * @param options.apiKey Key to use. When omitted, falls back to
+   * `process.env.ANTHROPIC_API_KEY`, which is how the CLI scripts work.
+   * The extension passes the key from the VSCode SecretStorage instead.
+   */
+  constructor(options: ProviderOptions = {}) {
+    this.apiKey = options.apiKey;
+  }
+
+  /**
+   * Resolves the key at call time, so a key configured after the provider was
+   * constructed is still picked up from the environment.
+   */
+  private resolveApiKey(): string {
+    const apiKey = this.apiKey ?? process.env.ANTHROPIC_API_KEY;
+    if (!apiKey) {
+      throw new MissingApiKeyError("anthropic", "ANTHROPIC_API_KEY");
+    }
+    return apiKey;
+  }
+
   async analyzeCode(
     code: string,
     triageFindings: Finding[],
     fileName: string,
     onUsage?: (usage: TokenUsage) => void
   ): Promise<RawFinding[]> {
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) {
-      throw new Error(
-        "ANTHROPIC_API_KEY is not set. Configure the environment variable before using AnthropicProvider."
-      );
-    }
-
-    const client = new Anthropic({ apiKey });
+    const client = new Anthropic({ apiKey: this.resolveApiKey() });
     const prompt = buildPrompt(code, triageFindings, fileName);
 
     const response = await client.messages.create({
@@ -158,14 +174,7 @@ export class AnthropicProvider implements AIProvider {
     language: SupportedLanguage,
     onUsage?: (usage: TokenUsage) => void
   ): Promise<RawFeedback> {
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) {
-      throw new Error(
-        "ANTHROPIC_API_KEY is not set. Configure the environment variable before using AnthropicProvider."
-      );
-    }
-
-    const client = new Anthropic({ apiKey });
+    const client = new Anthropic({ apiKey: this.resolveApiKey() });
     const userContent = buildFeedbackUserContent(finding, code, language);
 
     // max_tokens = 500: flySpeech (~250 chars) + socraticQuestion (~100 chars) + suggestedFix (~3

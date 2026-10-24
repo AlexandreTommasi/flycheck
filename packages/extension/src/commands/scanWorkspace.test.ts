@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as vscode from "vscode";
-import { mockOutputChannel, window, workspace, commands } from "../__mocks__/vscode";
+import {
+  mockOutputChannel,
+  window,
+  workspace,
+  commands,
+  createSecretStorageMock,
+} from "../__mocks__/vscode";
 import { registerScanWorkspaceCommand } from "./scanWorkspace";
 import type { EducationalFeedback, Finding } from "@flycheck/core";
 import { findingsStore } from "../store/findingsStore";
@@ -33,6 +39,8 @@ vi.mock("@flycheck/core", () => {
     })),
     generateFeedback: vi.fn(),
     AnthropicProvider: vi.fn(),
+    MissingApiKeyError: class MissingApiKeyError extends Error {},
+    PROVIDER_ENV_VARS: { anthropic: "ANTHROPIC_API_KEY" },
     createRunLogger: vi.fn().mockReturnValue(mockLogger),
   };
 });
@@ -46,8 +54,13 @@ describe("registerScanWorkspaceCommand", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     findingsStore.clearAll();
+    // A key is pre-configured so the scan proceeds; the "no key" path has its
+    // own test below.
     context = {
       subscriptions: [],
+      secrets: createSecretStorageMock({
+        "flycheck.apiKey.anthropic": "sk-ant-test-key-0123456789",
+      }),
     } as unknown as vscode.ExtensionContext;
   });
 
@@ -173,6 +186,104 @@ describe("registerScanWorkspaceCommand", () => {
     );
   });
 
+  describe("chave de API", () => {
+    /** Context with an empty SecretStorage — nothing configured yet. */
+    function contextWithoutKey(): vscode.ExtensionContext {
+      return {
+        subscriptions: [],
+        secrets: createSecretStorageMock(),
+      } as unknown as vscode.ExtensionContext;
+    }
+
+    function getHandler(ctx: vscode.ExtensionContext): () => Promise<void> {
+      registerScanWorkspaceCommand(ctx);
+      return vi
+        .mocked(commands.registerCommand)
+        .mock.calls.find(([name]) => name === "flycheck.scanWorkspace")![1] as () => Promise<void>;
+    }
+
+    it("oferece configurar a chave e não chama a API quando nenhuma está salva", async () => {
+      workspace.workspaceFolders = [{ uri: { fsPath: "/workspace/app" } }];
+      vi.mocked(window.showWarningMessage).mockResolvedValue(undefined as never);
+
+      await getHandler(contextWithoutKey())();
+
+      expect(window.showWarningMessage).toHaveBeenCalledWith(
+        "FlyCheck precisa de uma chave de API para analisar seu código.",
+        expect.objectContaining({ modal: true }),
+        "Configurar agora"
+      );
+      expect(scanWorkspace).not.toHaveBeenCalled();
+    });
+
+    it("segue a análise quando o usuário configura a chave no aviso", async () => {
+      workspace.workspaceFolders = [{ uri: { fsPath: "/workspace/app" } }];
+      vi.mocked(window.showWarningMessage).mockResolvedValue("Configurar agora" as never);
+      vi.mocked(window.showInputBox).mockResolvedValue("sk-ant-api03-0123456789abcdef");
+      vi.mocked(scanWorkspace).mockResolvedValue([]);
+      vi.mocked(analyzeProject).mockResolvedValue([]);
+      vi.mocked(generateFeedback).mockResolvedValue([]);
+
+      await getHandler(contextWithoutKey())();
+
+      expect(scanWorkspace).toHaveBeenCalledTimes(1);
+    });
+
+    it("libera a flag isScanning quando o usuário recusa configurar", async () => {
+      workspace.workspaceFolders = [{ uri: { fsPath: "/workspace/app" } }];
+      vi.mocked(window.showWarningMessage).mockResolvedValue(undefined as never);
+
+      const handler = getHandler(contextWithoutKey());
+      await handler();
+
+      // Uma segunda chamada deve voltar a perguntar, não reclamar de análise em andamento.
+      vi.mocked(window.showWarningMessage).mockClear();
+      await handler();
+
+      expect(window.showWarningMessage).not.toHaveBeenCalledWith(
+        "FlyCheck: a análise já está em andamento."
+      );
+    });
+
+    it("oferece reconfigurar quando a API recusa a chave (401)", async () => {
+      workspace.workspaceFolders = [{ uri: { fsPath: "/workspace/app" } }];
+      const rejected = Object.assign(new Error("invalid x-api-key"), { status: 401 });
+      vi.mocked(scanWorkspace).mockRejectedValue(rejected);
+      vi.mocked(window.showErrorMessage).mockResolvedValue(undefined as never);
+
+      await getHandler(context)();
+
+      expect(window.showErrorMessage).toHaveBeenCalledWith(
+        "FlyCheck: a API recusou sua chave. Ela pode estar incorreta, revogada ou sem crédito.",
+        "Reconfigurar chave"
+      );
+    });
+
+    it("abre o prompt de chave ao escolher reconfigurar", async () => {
+      workspace.workspaceFolders = [{ uri: { fsPath: "/workspace/app" } }];
+      vi.mocked(scanWorkspace).mockRejectedValue(
+        Object.assign(new Error("unauthorized"), { status: 401 })
+      );
+      vi.mocked(window.showErrorMessage).mockResolvedValue("Reconfigurar chave" as never);
+      vi.mocked(window.showInputBox).mockResolvedValue("sk-ant-api03-novachave0123456");
+
+      await getHandler(context)();
+
+      expect(window.showInputBox).toHaveBeenCalled();
+    });
+
+    it("mantém a mensagem genérica para erros que não são de autenticação", async () => {
+      workspace.workspaceFolders = [{ uri: { fsPath: "/workspace/app" } }];
+      vi.mocked(scanWorkspace).mockRejectedValue(new Error("ECONNRESET"));
+
+      await getHandler(context)();
+
+      expect(window.showErrorMessage).toHaveBeenCalledWith(
+        "FlyCheck: erro durante a análise — ECONNRESET"
+      );
+    });
+  });
+
   it("ignora segunda chamada enquanto análise já está em andamento", async () => {
     workspace.workspaceFolders = [{ uri: { fsPath: "/workspace/app" } }];
 
@@ -198,7 +309,9 @@ describe("registerScanWorkspaceCommand", () => {
     expect(window.showWarningMessage).toHaveBeenCalledWith(
       "FlyCheck: a análise já está em andamento."
     );
-    expect(scanWorkspace).toHaveBeenCalledTimes(1);
+    // A primeira chamada resolve a chave no SecretStorage antes de chegar na
+    // Triagem, então espera o pipeline realmente começar antes de contar.
+    await vi.waitFor(() => expect(scanWorkspace).toHaveBeenCalledTimes(1));
 
     resolveFirst!([]);
     await firstPromise;

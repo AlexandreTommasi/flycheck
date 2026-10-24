@@ -47,3 +47,28 @@ export class MalformedResponseError extends Error {
     this.rawResponse = rawResponse;
   }
 }
+
+/**
+ * No API key was available for the provider — neither passed to the
+ * constructor nor present in the environment.
+ *
+ * A dedicated class (instead of a generic Error) lets the caller offer the
+ * "configure your key" flow without matching on the message text. The
+ * extension relies on this to show its "Configurar agora" prompt.
+ */
+export class MissingApiKeyError extends Error {
+  readonly provider: string;
+  /** Environment variable checked as a fallback, named for the CLI user. */
+  readonly envVar: string;
+
+  constructor(provider: string, envVar: string) {
+    super(
+      `No API key configured for the "${provider}" provider. ` +
+        `Set it through the extension command "FlyCheck: Configurar chave" ` +
+        `or define ${envVar} in the environment.`
+    );
+    this.name = "MissingApiKeyError";
+    this.provider = provider;
+    this.envVar = envVar;
+  }
+}
