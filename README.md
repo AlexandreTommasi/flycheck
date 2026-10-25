@@ -56,8 +56,8 @@ Software, INATEL).
   (401/403), oferece reconfigurar. O `core` segue sem importar `vscode`: a
   chave é injetada por construtor (`new AnthropicProvider({ apiKey })`), com
   `process.env` como fallback para o CLI.
-  Total core: **212 testes** passando (13 arquivos). **108 testes** na extensão (14 arquivos).
-  Total do monorepo: **320 testes**.
+  Total core: **212 testes** passando (13 arquivos). **113 testes** na extensão (14 arquivos).
+  Total do monorepo: **325 testes**.
 - ✅ **Integração com o VSCode** implementada (não validada em produção): o
   comando `FlyCheck: Analisar código` conecta o pipeline completo. Indicadores
   visuais e interativos implementados: bloco de destaque por severidade

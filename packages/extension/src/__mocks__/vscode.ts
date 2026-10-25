@@ -124,6 +124,17 @@ export const Uri = {
   },
 };
 
+export const mockTabGroups = {
+  all: [] as Array<{
+    tabs: Array<{
+      input: { uri: ReturnType<typeof Uri.file> };
+      isDirty: boolean;
+      isPinned: boolean;
+    }>;
+  }>,
+  close: vi.fn().mockResolvedValue(true),
+};
+
 export const mockOutputChannel = {
   name: "FlyCheck",
   clear: vi.fn(),
@@ -187,6 +198,7 @@ export const window = {
     },
   })),
   showTextDocument: vi.fn(),
+  tabGroups: mockTabGroups,
   withProgress: vi.fn(
     async (
       _options: unknown,
