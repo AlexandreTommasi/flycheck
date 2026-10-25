@@ -157,6 +157,12 @@ export enum ExtensionMode {
   Test = 3,
 }
 
+export enum ProgressLocation {
+  SourceControl = 1,
+  Window = 10,
+  Notification = 15,
+}
+
 export const window = {
   createOutputChannel: vi.fn(() => mockOutputChannel),
   showInformationMessage: vi.fn(),
@@ -181,6 +187,12 @@ export const window = {
     },
   })),
   showTextDocument: vi.fn(),
+  withProgress: vi.fn(
+    async (
+      _options: unknown,
+      task: (progress: { report: (v: { message?: string }) => void }) => Promise<unknown>
+    ) => task({ report: vi.fn() })
+  ),
   activeTextEditor: undefined as unknown,
   visibleTextEditors: [] as unknown[],
   onDidChangeActiveTextEditor: vi.fn((_cb: (e: unknown) => unknown) => ({ dispose: vi.fn() })),

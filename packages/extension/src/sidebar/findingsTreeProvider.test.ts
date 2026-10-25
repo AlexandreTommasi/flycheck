@@ -87,7 +87,7 @@ describe("FindingsTreeProvider", () => {
     expect(children).toHaveLength(2);
 
     // Primeiro achado (crítico)
-    expect(children[0]!.label).toBe("Linha 5: exposed-secret");
+    expect(children[0]!.label).toBe("Linha 5: Chave ou senha exposta no código");
     expect(children[0]!.description).toBe("crítico");
     expect(children[0]!.tooltip).toBe("Pousei aqui porque encontrei uma chave exposta.");
     expect(children[0]!.command).toEqual({
@@ -97,7 +97,7 @@ describe("FindingsTreeProvider", () => {
     });
 
     // Segundo achado (importante, sem feedback direto - usa technicalDescription no tooltip)
-    expect(children[1]!.label).toBe("Linhas 15–18: sql-injection");
+    expect(children[1]!.label).toBe("Linhas 15–18: Consulta ao banco montada com texto do usuário");
     expect(children[1]!.description).toBe("importante");
     expect(children[1]!.tooltip).toBe(finding2.technicalDescription);
   });

@@ -56,19 +56,25 @@ Software, INATEL).
   (401/403), oferece reconfigurar. O `core` segue sem importar `vscode`: a
   chave é injetada por construtor (`new AnthropicProvider({ apiKey })`), com
   `process.env` como fallback para o CLI.
-  Total core: **210 testes** passando (13 arquivos). **109 testes** na extensão (14 arquivos).
-  Total do monorepo: **319 testes**.
+  Total core: **212 testes** passando (13 arquivos). **108 testes** na extensão (14 arquivos).
+  Total do monorepo: **320 testes**.
 - ✅ **Integração com o VSCode** implementada (não validada em produção): o
-  comando `FlyCheck: Analisar código` conecta o pipeline completo e imprime
-  os achados com feedback no painel Output. Indicadores visuais e interativos
-  implementados: bloco de destaque por severidade (`critical`/`important`),
-  ícone de mosca na calha, balão de fala na primeira linha do bloco, CodeLens
-  clicável (`🪰 FlyCheck: ver explicação da mosca`), lista hierárquica de
-  achados na sidebar (`FindingsTreeProvider`), botões "Analisar novamente" e
-  "Limpar achados" como ações no título da sidebar (`view/title`), painel Webview de
-  feedback educativo (`FeedbackPanel` com CSP+nonce, rótulos em texto simples, estado
-  "sem explicação" com descrição técnica, reação automática a mudanças no store),
-  badge com contagem de achados no Explorer, limpeza automática ao editar o arquivo,
+  comando `FlyCheck: Analisar código` conecta o pipeline completo. Indicadores
+  visuais e interativos implementados: bloco de destaque por severidade
+  (`critical`/`important`), ícone de mosca na calha, balão de fala na primeira
+  linha do bloco, CodeLens clicável (`🪰 FlyCheck: ver explicação da mosca`),
+  lista hierárquica de achados na sidebar (`FindingsTreeProvider`) com nomes
+  amigáveis em português para as 5 categorias da triagem, botões "Analisar
+  novamente" e "Limpar achados" como ações no título da sidebar (`view/title`),
+  painel WebView de feedback educativo (`FeedbackPanel` com `script-src 'none'`,
+  sem scripts — rótulos em texto simples, nome amigável da categoria para os 5
+  padrões da triagem, estado "sem explicação" com descrição técnica, reação
+  automática a mudanças no store), badge com contagem de achados no Explorer,
+  limpeza automática ao editar o arquivo, progressão exibida em notificação via
+  `withProgress(Notification)` com etapas em português, botão "Ver detalhes" na
+  notificação de erro para abrir o Output, aba de pré-visualização reutilizada
+  ao clicar nos achados (`preview: true`), tentativas de feedback (`MAX_FEEDBACK_ATTEMPTS=3`
+  — retenativa automática para qualquer achado com resposta inválida ou truncada),
   comando `FlyCheck: Limpar achados`, comando de desenvolvimento
   `FlyCheck: Mostrar achados de exemplo [dev]`. Ainda em desenvolvimento:
   painel Problems (Diagnostics).

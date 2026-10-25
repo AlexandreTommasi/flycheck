@@ -82,6 +82,8 @@ export function isSafeFix(suggestedFix: string, category: string): boolean {
   return !pattern.re.test(suggestedFix);
 }
 
+const MAX_FEEDBACK_ATTEMPTS = 3;
+
 /** Text-only fallback used when two attempts both produce an unsafe fix. */
 function getFallbackFix(category: string): string {
   if (category === "dangerous-eval") {
@@ -132,55 +134,97 @@ export async function generateFeedback(
           accUsage = addUsage(accUsage, u);
         });
 
-      const raw = await callOnce();
-      const invalidFields = findInvalidFields(raw);
+      let lastInvalid: { invalidFields: string[]; rawResponse: string } | undefined;
+      let lastError: unknown;
+      let hadError = false;
 
-      if (invalidFields.length > 0) {
-        return { status: "invalid", invalidFields, rawResponse: JSON.stringify(raw) };
-      }
-
-      // If the fix still uses the dangerous pattern, retry once.
-      if (!isSafeFix(raw.suggestedFix, finding.category)) {
-        let safeFix: string;
+      for (let attempt = 1; attempt <= MAX_FEEDBACK_ATTEMPTS; attempt++) {
         try {
-          const retry = await callOnce();
-          const retryInvalid = findInvalidFields(retry);
-          if (retryInvalid.length === 0 && isSafeFix(retry.suggestedFix, finding.category)) {
+          const raw = await callOnce();
+          const invalidFields = findInvalidFields(raw);
+
+          if (invalidFields.length > 0) {
+            lastInvalid = { invalidFields, rawResponse: JSON.stringify(raw) };
+            hadError = false;
+            continue;
+          }
+
+          // Valid response — check unsafe fix (existing behavior, single retry).
+          if (!isSafeFix(raw.suggestedFix, finding.category)) {
+            let safeFix: string;
+            try {
+              const retry = await callOnce();
+              const retryInvalid = findInvalidFields(retry);
+              if (retryInvalid.length === 0 && isSafeFix(retry.suggestedFix, finding.category)) {
+                if (attempt > 1) {
+                  console.warn(
+                    `[FlyCheck] Achado ${finding.id}: feedback aceito na tentativa ${attempt} (tentativas: ${attempt}).`
+                  );
+                }
+                return {
+                  status: "ok",
+                  feedback: {
+                    findingId: finding.id,
+                    flySpeech: retry.flySpeech,
+                    socraticQuestion: retry.socraticQuestion,
+                    suggestedFix: retry.suggestedFix,
+                  },
+                };
+              }
+              // Retry also produced an unsafe or invalid fix — use text-only fallback.
+              safeFix = getFallbackFix(finding.category) || raw.suggestedFix;
+            } catch {
+              // Retry threw — fall back to text description.
+              safeFix = getFallbackFix(finding.category) || raw.suggestedFix;
+            }
+            if (attempt > 1) {
+              console.warn(
+                `[FlyCheck] Achado ${finding.id}: feedback aceito na tentativa ${attempt} (tentativas: ${attempt}).`
+              );
+            }
             return {
               status: "ok",
               feedback: {
                 findingId: finding.id,
-                flySpeech: retry.flySpeech,
-                socraticQuestion: retry.socraticQuestion,
-                suggestedFix: retry.suggestedFix,
+                flySpeech: raw.flySpeech,
+                socraticQuestion: raw.socraticQuestion,
+                suggestedFix: safeFix,
               },
             };
           }
-          // Retry also produced an unsafe or invalid fix — use text-only fallback.
-          safeFix = getFallbackFix(finding.category) || raw.suggestedFix;
-        } catch {
-          // Retry threw — fall back to text description.
-          safeFix = getFallbackFix(finding.category) || raw.suggestedFix;
+
+          if (attempt > 1) {
+            console.warn(
+              `[FlyCheck] Achado ${finding.id}: feedback aceito na tentativa ${attempt} (tentativas: ${attempt}).`
+            );
+          }
+          return {
+            status: "ok",
+            feedback: {
+              findingId: finding.id,
+              flySpeech: raw.flySpeech,
+              socraticQuestion: raw.socraticQuestion,
+              suggestedFix: raw.suggestedFix,
+            },
+          };
+        } catch (error) {
+          if (error instanceof TruncatedResponseError || error instanceof MalformedResponseError) {
+            lastError = error;
+            hadError = true;
+            continue;
+          }
+          throw error;
         }
-        return {
-          status: "ok",
-          feedback: {
-            findingId: finding.id,
-            flySpeech: raw.flySpeech,
-            socraticQuestion: raw.socraticQuestion,
-            suggestedFix: safeFix,
-          },
-        };
       }
 
+      // All attempts exhausted.
+      if (hadError) {
+        throw lastError;
+      }
       return {
-        status: "ok",
-        feedback: {
-          findingId: finding.id,
-          flySpeech: raw.flySpeech,
-          socraticQuestion: raw.socraticQuestion,
-          suggestedFix: raw.suggestedFix,
-        },
+        status: "invalid",
+        invalidFields: lastInvalid!.invalidFields,
+        rawResponse: lastInvalid!.rawResponse,
       };
     })
   );

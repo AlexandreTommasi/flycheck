@@ -54,6 +54,7 @@ export function registerShowFeedbackCommand(context: vscode.ExtensionContext): v
           );
           await vscode.window.showTextDocument(doc, {
             preserveFocus: true,
+            preview: true,
             selection: range,
           });
         } catch {

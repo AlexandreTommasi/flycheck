@@ -1,5 +1,4 @@
 import * as vscode from "vscode";
-import * as crypto from "crypto";
 import type { Finding, EducationalFeedback } from "@flycheck/core";
 import { findingsStore } from "../store/findingsStore";
 
@@ -12,6 +11,14 @@ function escapeHtml(text: string): string {
     .replace(/'/g, "&#039;");
 }
 
+const TRIAGE_FRIENDLY_NAMES: Record<string, string> = {
+  "exposed-secret": "Chave ou senha exposta no código",
+  "dangerous-eval": "Execução de código digitado pelo usuário",
+  "sql-injection": "Consulta ao banco montada com texto do usuário",
+  "unsafe-innerHTML": "Conteúdo da página montado com texto do usuário",
+  "tls-disabled": "Verificação de segurança da conexão desligada",
+};
+
 export class FeedbackPanel {
   public static currentPanel: FeedbackPanel | undefined;
   private readonly panel: vscode.WebviewPanel;
@@ -23,28 +30,6 @@ export class FeedbackPanel {
   private constructor(panel: vscode.WebviewPanel) {
     this.panel = panel;
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
-
-    this.panel.webview.onDidReceiveMessage(
-      async (message: { command: string; line?: number; file?: string }) => {
-        if (message.command === "openFile" && message.file) {
-          try {
-            const uri = vscode.Uri.file(message.file);
-            const doc = await vscode.workspace.openTextDocument(uri);
-            const editor = await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
-            if (typeof message.line === "number" && message.line > 0) {
-              const pos = new vscode.Position(message.line - 1, 0);
-              editor.selection = new vscode.Selection(pos, pos);
-              editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
-            }
-          } catch {
-            // Ignore if file cannot be opened
-          }
-        }
-      },
-      null,
-      this.disposables
-    );
-
     this.disposables.push(findingsStore.onDidChange(() => this.handleFindingsChange()));
   }
 
@@ -84,7 +69,7 @@ export class FeedbackPanel {
       "FlyCheck: Feedback Educativo",
       column,
       {
-        enableScripts: true,
+        enableScripts: false,
         retainContextWhenHidden: true,
       }
     );
@@ -97,10 +82,12 @@ export class FeedbackPanel {
     this.currentFinding = finding;
     this.currentFeedback = feedback;
     this.currentFileUri = fileUri;
-    this.panel.title = `FlyCheck: ${finding.category}`;
-    const nonce = crypto.randomBytes(16).toString("base64");
+    const filePath = fileUri ? fileUri.fsPath : finding.file;
+    const fileName = filePath.split(/[/\\]/).pop() ?? filePath;
+    const severityLabel = finding.severity === "critical" ? "Crítico" : "Importante";
+    this.panel.title = `FlyCheck: ${severityLabel} — ${fileName}`;
     const cspSource = (this.panel.webview as { cspSource?: string }).cspSource ?? "";
-    this.panel.webview.html = this.renderHtml(finding, feedback, fileUri, nonce, cspSource);
+    this.panel.webview.html = this.renderHtml(finding, feedback, fileUri, cspSource);
   }
 
   public renderNotFoundHtml(): string {
@@ -134,7 +121,6 @@ export class FeedbackPanel {
     finding: Finding,
     feedback?: EducationalFeedback,
     fileUri?: vscode.Uri,
-    nonce = "",
     cspSource = ""
   ): string {
     const isCritical = finding.severity === "critical";
@@ -152,7 +138,7 @@ export class FeedbackPanel {
         ? `Linha ${finding.startLine}`
         : `Linhas ${finding.startLine}–${finding.endLine}`;
 
-    const csp = `default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src ${cspSource};`;
+    const csp = `default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'none'; img-src ${cspSource};`;
 
     const sharedStyles = `
     :root {
@@ -188,11 +174,10 @@ export class FeedbackPanel {
       background: ${severityBg};
       border: 1px solid ${severityBorder};
     }
-    .category-badge {
-      background: var(--vscode-badge-background, #383838);
-      color: var(--vscode-badge-foreground, #ffffff);
-      border-radius: 4px;
-      font-family: var(--vscode-editor-font-family, monospace);
+    .category-friendly {
+      font-size: 13px;
+      color: var(--vscode-descriptionForeground, #999999);
+      margin-bottom: 10px;
     }
     .file-location {
       font-size: 12px;
@@ -219,47 +204,17 @@ export class FeedbackPanel {
       font-size: 13px;
       color: var(--vscode-editor-foreground);
       line-height: 1.5;
-    }
-    .btn-action {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--vscode-button-foreground, #ffffff);
-      background-color: var(--vscode-button-background, #007acc);
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      margin-top: 6px;
-      transition: background-color 0.15s ease;
-    }
-    .btn-action:hover {
-      background-color: var(--vscode-button-hoverBackground, #0062a3);
     }`;
 
+    const friendlyName = TRIAGE_FRIENDLY_NAMES[finding.category];
     const headerHtml = `
   <div class="header-bar">
     <span class="badge severity-badge">${severityLabel}</span>
-    <span class="badge category-badge">${escapeHtml(finding.category)}</span>
   </div>
-
+  ${friendlyName ? `<div class="category-friendly">${escapeHtml(friendlyName)}</div>` : ""}
   <div class="file-location">
     <strong>${escapeHtml(fileName)}</strong> (${lineInfo})
   </div>`;
-
-    const goToCodeScript = `
-  <script nonce="${nonce}">
-    const vscode = acquireVsCodeApi();
-    function goToCode() {
-      vscode.postMessage({
-        command: 'openFile',
-        file: ${JSON.stringify(filePath)},
-        line: ${finding.startLine}
-      });
-    }
-  </script>`;
 
     if (!feedback) {
       return `<!DOCTYPE html>
@@ -291,14 +246,6 @@ export class FeedbackPanel {
     <div class="section-title">Descrição técnica</div>
     <div class="section-content">${escapeHtml(finding.technicalDescription)}</div>
   </div>
-
-  <div>
-    <button class="btn-action" onclick="goToCode()">
-      <span>Ir para o código</span>
-      <span>→</span>
-    </button>
-  </div>
-  ${goToCodeScript}
 </body>
 </html>`;
     }
@@ -409,14 +356,6 @@ export class FeedbackPanel {
         </div>`
       : ""
   }
-
-  <div>
-    <button class="btn-action" onclick="goToCode()">
-      <span>Ir para o código</span>
-      <span>→</span>
-    </button>
-  </div>
-  ${goToCodeScript}
 </body>
 </html>`;
   }

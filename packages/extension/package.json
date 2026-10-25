@@ -205,7 +205,12 @@
       {
         "view": "flycheck.findingsView",
         "contents": "Para analisar seu código, o FlyCheck precisa de uma chave de API da Anthropic.\n[Configurar chave](command:flycheck.configureApiKey)\nA chave fica guardada no cofre do sistema, nunca no projeto.\n\n**Desenvolvimento**\n[Carregar achados de exemplo (dev)](command:flycheck.debug.loadSample)\nCarrega achados fictícios no arquivo aberto. Não chama a IA.",
-        "when": "flycheck.emptyState && !flycheck.scanning && !flycheck.hasApiKey"
+        "when": "flycheck.emptyState && !flycheck.scanning && !flycheck.hasApiKey && flycheck.devMode"
+      },
+      {
+        "view": "flycheck.findingsView",
+        "contents": "Para analisar seu código, o FlyCheck precisa de uma chave de API da Anthropic.\n[Configurar chave](command:flycheck.configureApiKey)\nA chave fica guardada no cofre do sistema, nunca no projeto.",
+        "when": "flycheck.emptyState && !flycheck.scanning && !flycheck.hasApiKey && !flycheck.devMode"
       },
       {
         "view": "flycheck.findingsView",

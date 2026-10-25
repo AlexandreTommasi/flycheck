@@ -139,7 +139,7 @@ describe("registerScanWorkspaceCommand", () => {
     await handler();
 
     expect(mockOutputChannel.clear).toHaveBeenCalled();
-    expect(mockOutputChannel.show).toHaveBeenCalled();
+    expect(mockOutputChannel.show).not.toHaveBeenCalled();
     expect(scanWorkspace).toHaveBeenCalledWith("/workspace/app");
     expect(analyzeProject).toHaveBeenCalledWith(
       "/workspace/app",
@@ -182,7 +182,8 @@ describe("registerScanWorkspaceCommand", () => {
       "Erro durante a análise: Falha na API da Anthropic"
     );
     expect(window.showErrorMessage).toHaveBeenCalledWith(
-      "FlyCheck: erro durante a análise — Falha na API da Anthropic"
+      "FlyCheck: erro durante a análise — Falha na API da Anthropic",
+      "Ver detalhes"
     );
   });
 
@@ -279,7 +280,8 @@ describe("registerScanWorkspaceCommand", () => {
       await getHandler(context)();
 
       expect(window.showErrorMessage).toHaveBeenCalledWith(
-        "FlyCheck: erro durante a análise — ECONNRESET"
+        "FlyCheck: erro durante a análise — ECONNRESET",
+        "Ver detalhes"
       );
     });
   });

@@ -45,7 +45,7 @@ describe("FeedbackPanel", () => {
       "flycheckFeedback",
       "FlyCheck: Feedback Educativo",
       expect.anything(),
-      expect.objectContaining({ enableScripts: true })
+      expect.objectContaining({ enableScripts: false })
     );
     expect(FeedbackPanel.currentPanel).toBeDefined();
   });
@@ -73,7 +73,7 @@ describe("FeedbackPanel", () => {
     const html = FeedbackPanel.currentPanel!.renderHtml(finding, feedback, fileUri);
 
     expect(html).toContain("Crítico");
-    expect(html).toContain("sql-injection");
+    expect(html).toContain("Consulta ao banco montada com texto do usuário");
     expect(html).toContain("database.ts");
     expect(html).toContain("Linhas 12–14");
     expect(html).toContain("Pousei aqui porque essa query concatena dados");
@@ -82,7 +82,6 @@ describe("FeedbackPanel", () => {
     expect(html).toContain("O que acontece se um usuário digitar &#039; OR &#039;1&#039;=&#039;1");
     expect(html).toContain("Como corrigir");
     expect(html).toContain("db.query");
-    expect(html).toContain("Ir para o código");
   });
 
   it("renderHtml sem feedback exibe aviso e descrição técnica (sem pergunta nem correção)", () => {
@@ -100,35 +99,29 @@ describe("FeedbackPanel", () => {
     expect(html).not.toContain("O que a mosca viu");
   });
 
-  it("renderHtml inclui meta CSP com nonce e atributo nonce no script", () => {
+  it("renderHtml inclui meta CSP com script-src none", () => {
     const finding = makeFinding();
     const feedback = makeFeedback();
     const fileUri = vscode.Uri.file(finding.file);
 
     FeedbackPanel.show(fileUri, finding, feedback, fileUri);
-    const html = FeedbackPanel.currentPanel!.renderHtml(finding, feedback, fileUri, "testnonce123");
+    const html = FeedbackPanel.currentPanel!.renderHtml(finding, feedback, fileUri);
 
     expect(html).toContain('http-equiv="Content-Security-Policy"');
-    expect(html).toContain("nonce-testnonce123");
-    expect(html).toContain('nonce="testnonce123"');
-    expect(html).toContain("script-src 'nonce-testnonce123'");
+    expect(html).toContain("script-src 'none'");
+    expect(html).not.toContain("nonce");
   });
 
-  it("renderHtml sem feedback também inclui meta CSP com nonce", () => {
+  it("renderHtml sem feedback inclui meta CSP com script-src none", () => {
     const finding = makeFinding();
     const fileUri = vscode.Uri.file(finding.file);
 
     FeedbackPanel.show(fileUri, finding, undefined, fileUri);
-    const html = FeedbackPanel.currentPanel!.renderHtml(
-      finding,
-      undefined,
-      fileUri,
-      "testnonce456"
-    );
+    const html = FeedbackPanel.currentPanel!.renderHtml(finding, undefined, fileUri);
 
     expect(html).toContain('http-equiv="Content-Security-Policy"');
-    expect(html).toContain("nonce-testnonce456");
-    expect(html).toContain('nonce="testnonce456"');
+    expect(html).toContain("script-src 'none'");
+    expect(html).not.toContain("nonce");
   });
 
   it("escapa caracteres especiais para evitar quebra de HTML", () => {
@@ -142,55 +135,7 @@ describe("FeedbackPanel", () => {
     const html = FeedbackPanel.currentPanel!.renderHtml(finding, undefined, fileUri);
 
     expect(html).not.toContain("<script>alert('x')</script>");
-    expect(html).toContain("&lt;script&gt;alert(&#039;x&#039;)&lt;/script&gt;");
-  });
-
-  it("processa mensagem openFile abrindo o documento e posicionando o cursor", async () => {
-    let messageHandler: ((msg: unknown) => Promise<void>) | undefined;
-    const mockWebview = {
-      html: "",
-      onDidReceiveMessage: vi.fn((handler: (msg: unknown) => Promise<void>) => {
-        messageHandler = handler;
-        return { dispose: vi.fn() };
-      }),
-      postMessage: vi.fn(),
-      asWebviewUri: vi.fn((uri: unknown) => uri),
-    };
-
-    (vscode.window.createWebviewPanel as ReturnType<typeof vi.fn>).mockReturnValueOnce({
-      reveal: vi.fn(),
-      dispose: vi.fn(),
-      onDidDispose: vi.fn(),
-      webview: mockWebview,
-      title: "",
-    });
-
-    const mockDoc = { uri: vscode.Uri.file("/workspace/src/app.ts"), lineCount: 20 };
-    const mockEditor = {
-      selection: undefined as unknown,
-      revealRange: vi.fn(),
-    };
-    (
-      vscode.workspace as unknown as { openTextDocument: ReturnType<typeof vi.fn> }
-    ).openTextDocument = vi.fn().mockResolvedValue(mockDoc);
-    (vscode.window as unknown as { showTextDocument: ReturnType<typeof vi.fn> }).showTextDocument =
-      vi.fn().mockResolvedValue(mockEditor);
-
-    const finding = makeFinding({ startLine: 7 });
-    const fileUri = vscode.Uri.file(finding.file);
-    FeedbackPanel.show(fileUri, finding, undefined, fileUri);
-
-    expect(messageHandler).toBeDefined();
-    await messageHandler!({ command: "openFile", file: finding.file, line: 7 });
-
-    expect(vscode.workspace.openTextDocument).toHaveBeenCalledWith(
-      expect.objectContaining({ fsPath: finding.file })
-    );
-    expect(vscode.window.showTextDocument).toHaveBeenCalledWith(mockDoc, vscode.ViewColumn.One);
-    expect(mockEditor.revealRange).toHaveBeenCalledWith(
-      expect.anything(),
-      vscode.TextEditorRevealType.InCenter
-    );
+    expect(html).toContain("desc &amp; &lt;tags&gt;");
   });
 
   it("reage a mudança na store: atualiza painel se achado ainda existe", () => {

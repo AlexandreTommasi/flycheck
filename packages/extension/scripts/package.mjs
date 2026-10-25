@@ -129,10 +129,11 @@ step("Gerando o .vsix");
 mkdirSync(outDir, { recursive: true });
 const vsixPath = path.join(outDir, `flycheck-${manifest.version}.vsix`);
 
+const vsceExt = process.platform === "win32" ? "vsce.cmd" : "vsce";
+const vsceBin = path.join(repoRoot, "node_modules", ".bin", vsceExt);
 run(
-  "npx",
+  vsceBin,
   [
-    "vsce",
     "package",
     "--out",
     vsixPath,

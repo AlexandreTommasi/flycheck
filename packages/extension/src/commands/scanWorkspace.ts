@@ -96,124 +96,141 @@ export function registerScanWorkspaceCommand(context: vscode.ExtensionContext): 
       }
 
       outputChannel.clear();
-      outputChannel.show();
-      outputChannel.appendLine("FlyCheck: iniciando análise...");
-      if ((vscode.workspace.workspaceFolders?.length ?? 0) > 1) {
-        outputChannel.appendLine(
-          `Múltiplas pastas de workspace abertas. Analisando apenas a primeira: "${path.basename(rootPath)}".`
-        );
-      }
-      outputChannel.appendLine(`runId desta execução: ${logger.runId}`);
 
-      const totalFiles = (await findFiles(rootPath)).length;
+      await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: "FlyCheck",
+          cancellable: false,
+        },
+        async (progress) => {
+          progress.report({ message: "Iniciando análise..." });
+          outputChannel.appendLine("FlyCheck: iniciando análise...");
+          if ((vscode.workspace.workspaceFolders?.length ?? 0) > 1) {
+            outputChannel.appendLine(
+              `Múltiplas pastas de workspace abertas. Analisando apenas a primeira: "${path.basename(rootPath)}".`
+            );
+          }
+          outputChannel.appendLine(`runId desta execução: ${logger.runId}`);
 
-      // Step 1: deterministic scan (no LLM) for secrets and dangerous patterns
-      outputChannel.appendLine("Executando Agente de Triagem...");
-      const triageFindings: Finding[] = await scanWorkspace(rootPath);
-      outputChannel.appendLine(`Triagem concluída: ${triageFindings.length} achado(s).`);
+          const totalFiles = (await findFiles(rootPath)).length;
 
-      // Step 2: LLM-based analysis, using triage findings as context
-      outputChannel.appendLine("Executando Agente de Análise Contextual...");
-      // Key comes from the VSCode SecretStorage (see secrets/apiKeyStore.ts).
-      // `core` never reads SecretStorage itself — it stays VSCode-free.
-      const provider = new AnthropicProvider({ apiKey });
-      const rawAnalysisFindings: Finding[] = await analyzeProject(
-        rootPath,
-        triageFindings,
-        provider,
-        logger.reportError
-      );
-      outputChannel.appendLine(
-        `Análise Contextual concluída: ${rawAnalysisFindings.length} achado(s) antes dos filtros.`
-      );
+          // Step 1: deterministic scan (no LLM) for secrets and dangerous patterns
+          progress.report({ message: "Triagem de padrões perigosos..." });
+          outputChannel.appendLine("Executando Agente de Triagem...");
+          const triageFindings: Finding[] = await scanWorkspace(rootPath);
+          outputChannel.appendLine(`Triagem concluída: ${triageFindings.length} achado(s).`);
 
-      // Apply defensive noise filter + range deduplication — same pipeline as the CLI runner.
-      const { findings: allFindings, discardedByCategory } = postProcessFindings(
-        triageFindings,
-        rawAnalysisFindings
-      );
-      const analysisFindings = allFindings.filter((f) => f.origin === "analysis");
-      const discardedTotal = [...discardedByCategory.values()].reduce((s, n) => s + n, 0);
-      if (discardedTotal > 0) {
-        const cats = [...discardedByCategory.entries()].map(([c, n]) => `${n}x ${c}`).join(", ");
-        outputChannel.appendLine(`Descartados pelo filtro defensivo: ${discardedTotal} (${cats}).`);
-      }
-      outputChannel.appendLine(`Total de achados após filtros: ${allFindings.length}.`);
+          // Step 2: LLM-based analysis, using triage findings as context
+          progress.report({ message: "Análise contextual com IA..." });
+          outputChannel.appendLine("Executando Agente de Análise Contextual...");
+          // Key comes from the VSCode SecretStorage (see secrets/apiKeyStore.ts).
+          // `core` never reads SecretStorage itself — it stays VSCode-free.
+          const provider = new AnthropicProvider({ apiKey });
+          const rawAnalysisFindings: Finding[] = await analyzeProject(
+            rootPath,
+            triageFindings,
+            provider,
+            logger.reportError
+          );
+          outputChannel.appendLine(
+            `Análise Contextual concluída: ${rawAnalysisFindings.length} achado(s) antes dos filtros.`
+          );
 
-      // Step 3: Educational Feedback — one LLM call per finding, run in parallel.
-      // Files that cannot be read are excluded from feedback generation to avoid
-      // grounding-free LLM responses. Their findings are still shown in the output.
-      outputChannel.appendLine("Executando Agente de Feedback Educativo...");
-      const { codeMap, unreadableFiles } = readCodeFiles(allFindings, outputChannel);
-      const findingsForFeedback = allFindings.filter((f) => !unreadableFiles.has(f.file));
-      const feedbacks: EducationalFeedback[] = await generateFeedback(
-        findingsForFeedback,
-        codeMap,
-        provider,
-        "pt-BR",
-        logger.reportError
-      );
-      outputChannel.appendLine(`Feedback gerado para ${feedbacks.length} achado(s).`);
+          // Apply defensive noise filter + range deduplication — same pipeline as the CLI runner.
+          const { findings: allFindings, discardedByCategory } = postProcessFindings(
+            triageFindings,
+            rawAnalysisFindings
+          );
+          const analysisFindings = allFindings.filter((f) => f.origin === "analysis");
+          const discardedTotal = [...discardedByCategory.values()].reduce((s, n) => s + n, 0);
+          if (discardedTotal > 0) {
+            const cats = [...discardedByCategory.entries()]
+              .map(([c, n]) => `${n}x ${c}`)
+              .join(", ");
+            outputChannel.appendLine(
+              `Descartados pelo filtro defensivo: ${discardedTotal} (${cats}).`
+            );
+          }
+          outputChannel.appendLine(`Total de achados após filtros: ${allFindings.length}.`);
 
-      logger.finish({
-        totalFiles,
-        triageFindings: triageFindings.length,
-        analysisFindings: analysisFindings.length,
-        feedbacksGenerated: feedbacks.length,
-        feedbacksExcluded: findingsForFeedback.length - feedbacks.length,
-        findings: allFindings,
-        discardedByCategory,
-      });
+          // Step 3: Educational Feedback — one LLM call per finding, run in parallel.
+          // Files that cannot be read are excluded from feedback generation to avoid
+          // grounding-free LLM responses. Their findings are still shown in the output.
+          progress.report({ message: "Gerando explicações educativas..." });
+          outputChannel.appendLine("Executando Agente de Feedback Educativo...");
+          const { codeMap, unreadableFiles } = readCodeFiles(allFindings, outputChannel);
+          const findingsForFeedback = allFindings.filter((f) => !unreadableFiles.has(f.file));
+          const feedbacks: EducationalFeedback[] = await generateFeedback(
+            findingsForFeedback,
+            codeMap,
+            provider,
+            "pt-BR",
+            logger.reportError
+          );
+          outputChannel.appendLine(`Feedback gerado para ${feedbacks.length} achado(s).`);
 
-      // Publish results to the store so decorations and badges update automatically.
-      findingsStore.setResults(allFindings, feedbacks, rootPath);
+          logger.finish({
+            totalFiles,
+            triageFindings: triageFindings.length,
+            analysisFindings: analysisFindings.length,
+            feedbacksGenerated: feedbacks.length,
+            feedbacksExcluded: findingsForFeedback.length - feedbacks.length,
+            findings: allFindings,
+            discardedByCategory,
+          });
 
-      // Build a lookup from findingId → feedback for the print loop below.
-      const feedbackById = new Map<string, EducationalFeedback>(
-        feedbacks.map((fb) => [fb.findingId, fb])
-      );
+          // Publish results to the store so decorations and badges update automatically.
+          findingsStore.setResults(allFindings, feedbacks, rootPath);
 
-      // Track findings whose feedback was attempted but failed (malformed/truncated LLM
-      // response). These are in findingsForFeedback but absent from feedbackById.
-      const feedbackFailedIds = new Set<string>(
-        findingsForFeedback.filter((f) => !feedbackById.has(f.id)).map((f) => f.id)
-      );
-      if (feedbackFailedIds.size > 0) {
-        outputChannel.appendLine(
-          `[AVISO] ${feedbackFailedIds.size} achado(s) com feedback malformado ou inválido foram pulados.`
-        );
-      }
+          // Build a lookup from findingId → feedback for the print loop below.
+          const feedbackById = new Map<string, EducationalFeedback>(
+            feedbacks.map((fb) => [fb.findingId, fb])
+          );
 
-      // Print results
-      outputChannel.appendLine("");
-      outputChannel.appendLine("═".repeat(60));
-      outputChannel.appendLine("RESULTADO DA ANÁLISE FLYCHECK");
-      outputChannel.appendLine("═".repeat(60));
+          // Track findings whose feedback was attempted but failed (malformed/truncated LLM
+          // response). These are in findingsForFeedback but absent from feedbackById.
+          const feedbackFailedIds = new Set<string>(
+            findingsForFeedback.filter((f) => !feedbackById.has(f.id)).map((f) => f.id)
+          );
+          if (feedbackFailedIds.size > 0) {
+            outputChannel.appendLine(
+              `[AVISO] ${feedbackFailedIds.size} achado(s) com feedback malformado ou inválido foram pulados.`
+            );
+          }
 
-      for (const finding of allFindings) {
-        const feedback = feedbackById.get(finding.id);
-        const fileName = finding.file.split(/[\\/]/).pop() ?? finding.file;
+          // Print results
+          outputChannel.appendLine("");
+          outputChannel.appendLine("═".repeat(60));
+          outputChannel.appendLine("RESULTADO DA ANÁLISE FLYCHECK");
+          outputChannel.appendLine("═".repeat(60));
 
-        outputChannel.appendLine("");
-        outputChannel.appendLine(
-          `[${finding.severity.toUpperCase()}] ${fileName}:${finding.startLine}  (${finding.category})`
-        );
+          for (const finding of allFindings) {
+            const feedback = feedbackById.get(finding.id);
+            const fileName = finding.file.split(/[\\/]/).pop() ?? finding.file;
 
-        if (feedback) {
-          outputChannel.appendLine(`Mosca diz: ${feedback.flySpeech}`);
-          outputChannel.appendLine(`Pense nisso: ${feedback.socraticQuestion}`);
-          outputChannel.appendLine(`Sugestão: ${feedback.suggestedFix}`);
-        } else if (feedbackFailedIds.has(finding.id)) {
-          outputChannel.appendLine(`[AVISO] Não foi possível gerar feedback para este achado.`);
-        } else {
-          outputChannel.appendLine(`[SEM FEEDBACK] Arquivo não pôde ser lido.`);
+            outputChannel.appendLine("");
+            outputChannel.appendLine(
+              `[${finding.severity.toUpperCase()}] ${fileName}:${finding.startLine}  (${finding.category})`
+            );
+
+            if (feedback) {
+              outputChannel.appendLine(`Mosca diz: ${feedback.flySpeech}`);
+              outputChannel.appendLine(`Pense nisso: ${feedback.socraticQuestion}`);
+              outputChannel.appendLine(`Sugestão: ${feedback.suggestedFix}`);
+            } else if (feedbackFailedIds.has(finding.id)) {
+              outputChannel.appendLine(`[AVISO] Não foi possível gerar feedback para este achado.`);
+            } else {
+              outputChannel.appendLine(`[SEM FEEDBACK] Arquivo não pôde ser lido.`);
+            }
+
+            outputChannel.appendLine("─".repeat(60));
+          }
+
+          void vscode.window.showInformationMessage(
+            `FlyCheck: análise concluída, ${allFindings.length} achado(s) encontrado(s).`
+          );
         }
-
-        outputChannel.appendLine("─".repeat(60));
-      }
-
-      void vscode.window.showInformationMessage(
-        `FlyCheck: análise concluída, ${allFindings.length} achado(s) encontrado(s).`
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -241,7 +258,13 @@ export function registerScanWorkspaceCommand(context: vscode.ExtensionContext): 
           await promptForApiKey(context.secrets);
         }
       } else {
-        void vscode.window.showErrorMessage(`FlyCheck: erro durante a análise — ${message}`);
+        const choice = await vscode.window.showErrorMessage(
+          `FlyCheck: erro durante a análise — ${message}`,
+          "Ver detalhes"
+        );
+        if (choice === "Ver detalhes") {
+          outputChannel.show();
+        }
       }
     } finally {
       isScanning = false;

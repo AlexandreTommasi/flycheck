@@ -3,6 +3,14 @@ import * as path from "path";
 import type { Finding, EducationalFeedback } from "@flycheck/core";
 import { findingsStore } from "../store/findingsStore";
 
+const TRIAGE_FRIENDLY_NAMES: Record<string, string> = {
+  "exposed-secret": "Chave ou senha exposta no código",
+  "dangerous-eval": "Execução de código digitado pelo usuário",
+  "sql-injection": "Consulta ao banco montada com texto do usuário",
+  "unsafe-innerHTML": "Conteúdo da página montado com texto do usuário",
+  "tls-disabled": "Verificação de segurança da conexão desligada",
+};
+
 /**
  * Tree item representing a file containing one or more findings.
  */
@@ -42,7 +50,11 @@ export class FindingTreeItem extends vscode.TreeItem {
         ? `Linha ${finding.startLine}`
         : `Linhas ${finding.startLine}–${finding.endLine}`;
 
-    super(`${lineLabel}: ${finding.category}`, vscode.TreeItemCollapsibleState.None);
+    const friendlyName = TRIAGE_FRIENDLY_NAMES[finding.category];
+    super(
+      friendlyName ? `${lineLabel}: ${friendlyName}` : lineLabel,
+      vscode.TreeItemCollapsibleState.None
+    );
 
     this.description = isCritical ? "crítico" : "importante";
     this.tooltip = feedback?.flySpeech ?? finding.technicalDescription;
