@@ -13,6 +13,7 @@
     "check": "tsx scripts/check.ts",
     "log-summary": "tsx scripts/log-summary.ts",
     "validate-triage": "tsx scripts/validate-triage.ts",
+    "validate": "tsx scripts/validate.ts",
     "test-analysis-real": "tsx scripts/test-analysis-real.ts",
     "test-feedback-real": "tsx scripts/test-feedback-real.ts"
   },

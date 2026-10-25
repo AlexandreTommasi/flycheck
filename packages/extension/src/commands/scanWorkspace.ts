@@ -73,7 +73,7 @@ export function registerScanWorkspaceCommand(context: vscode.ExtensionContext): 
 
     const rootPath = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (!rootPath) {
-      void vscode.window.showErrorMessage("FlyCheck: nenhuma pasta de workspace aberta.");
+      void vscode.window.showErrorMessage("Abra uma pasta no VSCode para o FlyCheck analisar.");
       return;
     }
 
@@ -98,6 +98,11 @@ export function registerScanWorkspaceCommand(context: vscode.ExtensionContext): 
       outputChannel.clear();
       outputChannel.show();
       outputChannel.appendLine("FlyCheck: iniciando análise...");
+      if ((vscode.workspace.workspaceFolders?.length ?? 0) > 1) {
+        outputChannel.appendLine(
+          `Múltiplas pastas de workspace abertas. Analisando apenas a primeira: "${path.basename(rootPath)}".`
+        );
+      }
       outputChannel.appendLine(`runId desta execução: ${logger.runId}`);
 
       const totalFiles = (await findFiles(rootPath)).length;

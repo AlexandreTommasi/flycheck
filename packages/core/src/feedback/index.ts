@@ -1,5 +1,6 @@
 import type { EducationalFeedback, Finding, SupportedLanguage } from "../types";
 import type { ErrorReporter } from "../logging/types";
+import { scrubPaths } from "../logging";
 import { MalformedResponseError, TruncatedResponseError } from "../providers/errors";
 import type { AIProvider, RawFeedback, TokenUsage } from "../providers/types";
 
@@ -113,7 +114,8 @@ export async function generateFeedback(
   provider: AIProvider,
   language: SupportedLanguage = "pt-BR",
   onError?: ErrorReporter,
-  onTotalUsage?: (usage: TokenUsage) => void
+  onTotalUsage?: (usage: TokenUsage) => void,
+  rootPath?: string
 ): Promise<EducationalFeedback[]> {
   if (findings.length === 0) {
     return [];
@@ -198,9 +200,10 @@ export async function generateFeedback(
       }
 
       const { invalidFields, rawResponse } = outcome.value;
+      const displayFile = scrubPaths(finding.file, rootPath);
       const message =
         `Feedback inválido — achado ${finding.id} excluído. Campos reprovados: ` +
-        `${invalidFields.join(", ")} (${finding.category} em ${finding.file}:${finding.startLine})`;
+        `${invalidFields.join(", ")} (${finding.category} em ${displayFile}:${finding.startLine})`;
 
       console.warn(`[FlyCheck] ${message}`);
       onError?.({

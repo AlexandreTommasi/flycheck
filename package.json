@@ -16,6 +16,7 @@
     "log-summary": "npm run log-summary --workspace=@flycheck/core",
     "package": "npm run package --workspace=flycheck",
     "verify-vsix": "npm run verify-vsix --workspace=flycheck",
+    "validate": "npm run validate -w @flycheck/core --",
     "test:extension": "npm run test --workspace=flycheck",
     "test:extension:watch": "npm run test:watch --workspace=flycheck",
     "lint": "eslint packages/**/*.ts",
