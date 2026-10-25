@@ -5,7 +5,6 @@
       "name": "Run FlyCheck Extension",
       "type": "extensionHost",
       "request": "launch",
-      "envFile": "${workspaceFolder}/packages/extension/.env",
       "args": ["--extensionDevelopmentPath=${workspaceFolder}/packages/extension"],
       "outFiles": ["${workspaceFolder}/packages/extension/dist/**/*.js"],
       "preLaunchTask": "npm: build"

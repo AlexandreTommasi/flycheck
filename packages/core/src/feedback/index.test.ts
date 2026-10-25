@@ -595,3 +595,48 @@ describe("generateFeedback — unsafe fix retry", () => {
     expect(results).toHaveLength(1);
   });
 });
+
+describe("generateFeedback — validation retries", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  const code = new Map([["/project/app.ts", "const x = 1;"]]);
+
+  it("retenta quando feedback é inválido e aceita resposta válida na segunda tentativa", async () => {
+    const finding = makeFinding({ id: "ret-val-1", category: "sql-injection" });
+    let calls = 0;
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        calls++;
+        if (calls === 1) return makeRawFeedback({ flySpeech: "" });
+        return makeRawFeedback({ flySpeech: "Válido na segunda tentativa." });
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(calls).toBe(2);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.flySpeech).toBe("Válido na segunda tentativa.");
+  });
+
+  it("descarta achado após 3 respostas inválidas consecutivas (sem explicação)", async () => {
+    const finding = makeFinding({ id: "ret-fail-3", category: "missing-validation" });
+
+    const provider: AIProvider = {
+      async analyzeCode(): Promise<RawFinding[]> {
+        return [];
+      },
+      async generateFeedback(): Promise<RawFeedback> {
+        return makeRawFeedback({ flySpeech: "" });
+      },
+    };
+
+    const results = await generateFeedback([finding], code, provider);
+    expect(results).toHaveLength(0);
+  });
+});

@@ -6,6 +6,9 @@ dist/
 out/
 *.vsix
 
+# Artefatos de empacotamento: o .vsix gerado e o staging do npm run package
+build/
+
 # Ambiente e segredos
 .env
 .env.local

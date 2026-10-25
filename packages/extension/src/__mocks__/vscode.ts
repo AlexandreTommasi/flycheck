@@ -124,6 +124,20 @@ export const Uri = {
   },
 };
 
+export const mockEditorRevealRange = vi.fn();
+export const mockEditor = { revealRange: mockEditorRevealRange };
+
+export const mockTabGroups = {
+  all: [] as Array<{
+    tabs: Array<{
+      input: { uri: ReturnType<typeof Uri.file> };
+      isDirty: boolean;
+      isPinned: boolean;
+    }>;
+  }>,
+  close: vi.fn().mockResolvedValue(true),
+};
+
 export const mockOutputChannel = {
   name: "FlyCheck",
   clear: vi.fn(),
@@ -157,9 +171,16 @@ export enum ExtensionMode {
   Test = 3,
 }
 
+export enum ProgressLocation {
+  SourceControl = 1,
+  Window = 10,
+  Notification = 15,
+}
+
 export const window = {
   createOutputChannel: vi.fn(() => mockOutputChannel),
   showInformationMessage: vi.fn(),
+  showInputBox: vi.fn(),
   showWarningMessage: vi.fn(),
   showErrorMessage: vi.fn(),
   setStatusBarMessage: vi.fn((_msg: string, _timeout?: number) => ({ dispose: vi.fn() })),
@@ -179,7 +200,14 @@ export const window = {
       asWebviewUri: vi.fn((uri: unknown) => uri),
     },
   })),
-  showTextDocument: vi.fn(),
+  showTextDocument: vi.fn().mockResolvedValue(mockEditor),
+  tabGroups: mockTabGroups,
+  withProgress: vi.fn(
+    async (
+      _options: unknown,
+      task: (progress: { report: (v: { message?: string }) => void }) => Promise<unknown>
+    ) => task({ report: vi.fn() })
+  ),
   activeTextEditor: undefined as unknown,
   visibleTextEditors: [] as unknown[],
   onDidChangeActiveTextEditor: vi.fn((_cb: (e: unknown) => unknown) => ({ dispose: vi.fn() })),
@@ -208,3 +236,26 @@ export const languages = {
     dispose: vi.fn(),
   })),
 };
+
+/**
+ * In-memory stand-in for `vscode.SecretStorage`, so the API-key flows can be
+ * tested without the OS credential vault.
+ */
+export function createSecretStorageMock(initial: Record<string, string> = {}) {
+  const values = new Map(Object.entries(initial));
+  const emitter = new EventEmitter<{ key: string }>();
+
+  return {
+    values,
+    onDidChange: emitter.event,
+    get: vi.fn(async (key: string) => values.get(key)),
+    store: vi.fn(async (key: string, value: string) => {
+      values.set(key, value);
+      emitter.fire({ key });
+    }),
+    delete: vi.fn(async (key: string) => {
+      values.delete(key);
+      emitter.fire({ key });
+    }),
+  };
+}

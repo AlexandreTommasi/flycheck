@@ -1,5 +1,5 @@
 {
-  "name": "@flycheck/extension",
+  "name": "flycheck",
   "displayName": "FlyCheck",
   "version": "0.0.1",
   "publisher": "flycheck",
@@ -26,6 +26,16 @@
           "light": "media/fly-light.svg",
           "dark": "media/fly-dark.svg"
         }
+      },
+      {
+        "command": "flycheck.configureApiKey",
+        "title": "FlyCheck: Configurar chave",
+        "category": "FlyCheck"
+      },
+      {
+        "command": "flycheck.clearApiKey",
+        "title": "FlyCheck: Remover chave",
+        "category": "FlyCheck"
       },
       {
         "command": "flycheck.clearFindings",
@@ -65,62 +75,110 @@
       {
         "id": "flycheck.critical.background",
         "description": "Background highlight for critical FlyCheck findings.",
-        "defaults": { "dark": "#ff000030", "light": "#ff000020", "highContrast": "#ff000050" }
+        "defaults": {
+          "dark": "#ff000030",
+          "light": "#ff000020",
+          "highContrast": "#ff000050"
+        }
       },
       {
         "id": "flycheck.critical.border",
         "description": "Left border color for critical FlyCheck findings.",
-        "defaults": { "dark": "#ff4d4d", "light": "#cc0000", "highContrast": "#ff0000" }
+        "defaults": {
+          "dark": "#ff4d4d",
+          "light": "#cc0000",
+          "highContrast": "#ff0000"
+        }
       },
       {
         "id": "flycheck.critical.overview",
         "description": "Overview ruler color for critical FlyCheck findings.",
-        "defaults": { "dark": "#ff4d4d", "light": "#cc0000", "highContrast": "#ff0000" }
+        "defaults": {
+          "dark": "#ff4d4d",
+          "light": "#cc0000",
+          "highContrast": "#ff0000"
+        }
       },
       {
         "id": "flycheck.critical.badge",
         "description": "Badge color for files with critical FlyCheck findings.",
-        "defaults": { "dark": "#ff4d4d", "light": "#cc0000", "highContrast": "#ff0000" }
+        "defaults": {
+          "dark": "#ff4d4d",
+          "light": "#cc0000",
+          "highContrast": "#ff0000"
+        }
       },
       {
         "id": "flycheck.important.background",
         "description": "Background highlight for important FlyCheck findings.",
-        "defaults": { "dark": "#ffaa0028", "light": "#ffaa0018", "highContrast": "#ffaa0050" }
+        "defaults": {
+          "dark": "#ffaa0028",
+          "light": "#ffaa0018",
+          "highContrast": "#ffaa0050"
+        }
       },
       {
         "id": "flycheck.important.border",
         "description": "Left border color for important FlyCheck findings.",
-        "defaults": { "dark": "#ffaa00", "light": "#cc7700", "highContrast": "#ffaa00" }
+        "defaults": {
+          "dark": "#ffaa00",
+          "light": "#cc7700",
+          "highContrast": "#ffaa00"
+        }
       },
       {
         "id": "flycheck.important.overview",
         "description": "Overview ruler color for important FlyCheck findings.",
-        "defaults": { "dark": "#ffaa00", "light": "#cc7700", "highContrast": "#ffaa00" }
+        "defaults": {
+          "dark": "#ffaa00",
+          "light": "#cc7700",
+          "highContrast": "#ffaa00"
+        }
       },
       {
         "id": "flycheck.important.badge",
         "description": "Badge color for files with important FlyCheck findings.",
-        "defaults": { "dark": "#ffaa00", "light": "#cc7700", "highContrast": "#ffaa00" }
+        "defaults": {
+          "dark": "#ffaa00",
+          "light": "#cc7700",
+          "highContrast": "#ffaa00"
+        }
       },
       {
         "id": "flycheck.critical.bubble.background",
         "description": "Background of the speech bubble for critical FlyCheck findings.",
-        "defaults": { "dark": "#dc2626", "light": "#b91c1c", "highContrast": "#ff0000" }
+        "defaults": {
+          "dark": "#dc2626",
+          "light": "#b91c1c",
+          "highContrast": "#ff0000"
+        }
       },
       {
         "id": "flycheck.critical.bubble.foreground",
         "description": "Text color inside the speech bubble for critical FlyCheck findings.",
-        "defaults": { "dark": "#ffffff", "light": "#ffffff", "highContrast": "#ffffff" }
+        "defaults": {
+          "dark": "#ffffff",
+          "light": "#ffffff",
+          "highContrast": "#ffffff"
+        }
       },
       {
         "id": "flycheck.important.bubble.background",
         "description": "Background of the speech bubble for important FlyCheck findings.",
-        "defaults": { "dark": "#b45309", "light": "#92400e", "highContrast": "#ffaa00" }
+        "defaults": {
+          "dark": "#b45309",
+          "light": "#92400e",
+          "highContrast": "#ffaa00"
+        }
       },
       {
         "id": "flycheck.important.bubble.foreground",
         "description": "Text color inside the speech bubble for important FlyCheck findings.",
-        "defaults": { "dark": "#ffffff", "light": "#ffffff", "highContrast": "#000000" }
+        "defaults": {
+          "dark": "#ffffff",
+          "light": "#ffffff",
+          "highContrast": "#000000"
+        }
       }
     ],
     "menus": {
@@ -146,13 +204,23 @@
     "viewsWelcome": [
       {
         "view": "flycheck.findingsView",
-        "contents": "Analise o código gerado por IA e a mosca vai pousar onde encontrar problemas.\n[Analisar código](command:flycheck.scanWorkspace)\nAnalisa os arquivos JS/TS da pasta aberta. Chama a IA e pode gerar custo.\n\n**Desenvolvimento**\n[Carregar achados de exemplo (dev)](command:flycheck.debug.loadSample)\nCarrega achados fictícios no arquivo aberto. Não chama a IA.",
-        "when": "flycheck.emptyState && !flycheck.scanning && flycheck.devMode"
+        "contents": "Para analisar seu código, o FlyCheck precisa de uma chave de API da Anthropic.\n[Configurar chave](command:flycheck.configureApiKey)\nA chave fica guardada no cofre do sistema, nunca no projeto.\n\n**Desenvolvimento**\n[Carregar achados de exemplo (dev)](command:flycheck.debug.loadSample)\nCarrega achados fictícios no arquivo aberto. Não chama a IA.",
+        "when": "flycheck.emptyState && !flycheck.scanning && !flycheck.hasApiKey && flycheck.devMode"
       },
       {
         "view": "flycheck.findingsView",
-        "contents": "Analise o código gerado por IA e a mosca vai pousar onde encontrar problemas.\n[Analisar código](command:flycheck.scanWorkspace)\nAnalisa os arquivos JS/TS da pasta aberta. Chama a IA e pode gerar custo.",
-        "when": "flycheck.emptyState && !flycheck.scanning && !flycheck.devMode"
+        "contents": "Para analisar seu código, o FlyCheck precisa de uma chave de API da Anthropic.\n[Configurar chave](command:flycheck.configureApiKey)\nA chave fica guardada no cofre do sistema, nunca no projeto.",
+        "when": "flycheck.emptyState && !flycheck.scanning && !flycheck.hasApiKey && !flycheck.devMode"
+      },
+      {
+        "view": "flycheck.findingsView",
+        "contents": "Analise o código gerado por IA e a mosca vai pousar onde encontrar problemas.\n[Analisar código](command:flycheck.scanWorkspace)\nAnalisa os arquivos JS/TS da pasta aberta. Chama a IA e pode gerar custo.\n\n**Desenvolvimento**\n[Carregar achados de exemplo (dev)](command:flycheck.debug.loadSample)\nCarrega achados fictícios no arquivo aberto. Não chama a IA.\n\n[Trocar chave de API](command:flycheck.configureApiKey)\nSubstitui a chave guardada no cofre do sistema.",
+        "when": "flycheck.emptyState && !flycheck.scanning && flycheck.hasApiKey && flycheck.devMode"
+      },
+      {
+        "view": "flycheck.findingsView",
+        "contents": "Analise o código gerado por IA e a mosca vai pousar onde encontrar problemas.\n[Analisar código](command:flycheck.scanWorkspace)\nAnalisa os arquivos JS/TS da pasta aberta. Chama a IA e pode gerar custo.\n\n[Trocar chave de API](command:flycheck.configureApiKey)\nSubstitui a chave guardada no cofre do sistema.",
+        "when": "flycheck.emptyState && !flycheck.scanning && flycheck.hasApiKey && !flycheck.devMode"
       },
       {
         "view": "flycheck.findingsView",
@@ -197,7 +265,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "package": "node scripts/package.mjs",
+    "verify-vsix": "node scripts/verify-vsix.mjs"
   },
   "dependencies": {
     "@flycheck/core": "*"
@@ -205,7 +275,12 @@
   "devDependencies": {
     "@types/node": "^26.4.1",
     "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^4.0.0",
     "esbuild": "^0.28.2",
     "vitest": "^3.2.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AlexandreTommasi/flycheck.git"
   }
 }

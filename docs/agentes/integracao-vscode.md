@@ -51,51 +51,101 @@ Para cada achado, a saída no Output Channel inclui:
 
 ---
 
-## Como a chave de API é obtida hoje
+## Como a chave de API é obtida
 
-O `AnthropicProvider` lê `ANTHROPIC_API_KEY` diretamente de `process.env` no
-momento da chamada. Para que o comando funcione, a chave precisa estar
-disponível no ambiente em que o VSCode é iniciado.
+A chave fica guardada na [`SecretStorage` do VSCode](https://code.visualstudio.com/api/references/vscode-api#SecretStorage),
+que usa o cofre de credenciais do sistema operacional (no Windows, DPAPI) —
+nunca em arquivo do projeto nem em `settings.json`, que sincronizaria a chave
+pelo Settings Sync e poderia acabar num commit.
 
-Em desenvolvimento (F5), isso é resolvido pelo `envFile` no `launch.json`:
+### Comandos
 
-```json
-"envFile": "${workspaceFolder}/packages/extension/.env"
+| Comando | Título na paleta | O que faz |
+| ------- | ---------------- | --------- |
+| `flycheck.configureApiKey` | FlyCheck: Configurar chave | Pede a chave num `showInputBox` com `password: true` (mascara os caracteres) e `ignoreFocusOut: true` (não perde o valor colado se a janela perder foco). Salva na `SecretStorage`. |
+| `flycheck.clearApiKey` | FlyCheck: Remover chave | Remove a chave salva, com confirmação modal. |
+
+Além da paleta, a view da sidebar oferece **Configurar chave** quando nenhuma
+está salva, e **Trocar chave de API** quando já existe — controlado pela context
+key `flycheck.hasApiKey`, mantida em sincronia por `refreshHasApiKeyContext()`
+e por um listener de `context.secrets.onDidChange`.
+
+### Como a chave chega no `core`
+
+`packages/core` não pode importar `vscode`, então ele não lê a `SecretStorage`.
+A injeção é por construtor:
+
+```typescript
+const apiKey = await getApiKey(context.secrets);   // extensão
+const provider = new AnthropicProvider({ apiKey }); // core
 ```
 
-Copie `.env.example` para `packages/extension/.env` e preencha `ANTHROPIC_API_KEY`
-antes de rodar a extensão em modo de desenvolvimento.
+`AnthropicProvider` resolve a chave em `resolveApiKey()`, na hora da chamada,
+nesta ordem:
 
-**Dívida técnica registrada:** a leitura direta de `process.env` é provisória.
-A abordagem correta para uma extensão VSCode publicada é usar a
-[`SecretStorage` API do VSCode](https://code.visualstudio.com/api/references/vscode-api#SecretStorage),
-que armazena chaves de forma segura no keychain do sistema operacional. Essa
-migração está registrada como tarefa no backlog de BYOK
-(ver `docs/flycheck-spec.md`, seção BYOK).
+1. `options.apiKey` passado no construtor — caminho da extensão
+2. `process.env.ANTHROPIC_API_KEY` — caminho dos scripts de CLI (`npm run check`)
+
+Se nenhuma das duas existir, lança `MissingApiKeyError`, que carrega o nome do
+provedor e da variável de ambiente. É uma classe dedicada justamente para a
+extensão poder oferecer "Configurar agora" sem comparar texto de mensagem.
+
+`getProvider(name, { apiKey })` repassa a opção, e os três providers aceitam
+`ProviderOptions` para os call sites ficarem uniformes — `OpenAIProvider` e
+`GoogleProvider` recebem e ignoram, até terem implementação.
+
+### Duas fontes de chave, de propósito
+
+| Quem roda | Fonte da chave |
+| --------- | -------------- |
+| Extensão (comando na paleta / sidebar) | `SecretStorage` |
+| CLI (`npm run check`, `test-feedback-real`) | `.env` de `packages/core` |
+
+`getApiKey()` **não** olha `process.env` de propósito: a extensão precisa
+distinguir "o usuário configurou uma chave aqui" de "existe algo no ambiente",
+porque é isso que decide se o aviso de "Configurar agora" aparece.
+
+### Fluxos de erro
+
+- **Sem chave configurada:** antes de qualquer chamada à API, o comando mostra
+  um aviso modal com o botão "Configurar agora", que abre o prompt e segue a
+  análise se a chave for salva. Se o usuário recusar, a análise é abortada em
+  silêncio — sem erro técnico na tela.
+- **Chave recusada pela API (401/403):** em vez da mensagem crua do SDK, mostra
+  "a API recusou sua chave" com o botão "Reconfigurar chave".
+
+O `maskSecrets` da camada de log já cobre o resto: se a chave aparecer em
+alguma mensagem de erro, ela é mascarada antes de ir para `errors.jsonl`.
+
+### Provedor ativo
+
+A BYOK prevê três provedores, mas OpenAI e Google ainda lançam `TODO`. Oferecer
+um seletor levaria o usuário a um erro, então `ACTIVE_PROVIDER` está fixo em
+`anthropic`. As chaves já são salvas com namespace por provedor
+(`flycheck.apiKey.<provider>`), então acrescentar o `showQuickPick` depois não
+exige migrar nada do que já estiver guardado.
 
 ---
 
 ## Como testar manualmente
 
-1. Crie o arquivo de ambiente:
-   ```bash
-   cp packages/extension/.env.example packages/extension/.env
-   # edite packages/extension/.env e preencha ANTHROPIC_API_KEY
-   ```
-
-2. Abra a **raiz do monorepo** no VSCode (não a pasta `packages/extension`
+1. Abra a **raiz do monorepo** no VSCode (não a pasta `packages/extension`
    sozinha — o `launch.json` usa `${workspaceFolder}` que precisa apontar
    para a raiz do projeto).
 
-3. Pressione **F5** — o VSCode compilará a extensão (`npm run build`) e
+2. Pressione **F5** — o VSCode compilará a extensão (`npm run build`) e
    abrirá uma **janela de desenvolvimento** ("Extension Development Host")
    com a extensão FlyCheck ativa.
 
-4. Na janela de desenvolvimento, abra um projeto JavaScript/TypeScript
+3. Na janela de desenvolvimento, abra um projeto JavaScript/TypeScript
    qualquer (ou use um dos fixtures em `packages/core/test-scenarios/`).
 
-5. Na janela de desenvolvimento, abra a Command Palette e execute:
-   `FlyCheck: Analisar Workspace`
+4. Execute `FlyCheck: Configurar chave` na Command Palette e cole sua chave.
+   Não é preciso `.env` nem reiniciar o VSCode — a chave vai para o cofre do
+   sistema e vale para as próximas sessões. Se você pular este passo, o próprio
+   comando de análise vai oferecer configurar.
+
+5. Abra a Command Palette e execute `FlyCheck: Analisar código`.
 
 6. O painel **Output → FlyCheck** aparecerá com o log de execução e, para
    cada achado, a descrição técnica e o feedback educativo completo.

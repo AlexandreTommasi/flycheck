@@ -36,3 +36,19 @@ export interface AIProvider {
     onUsage?: (usage: TokenUsage) => void
   ): Promise<RawFeedback>;
 }
+
+/** Name of a supported LLM provider (BYOK). */
+export type ProviderName = "anthropic" | "openai" | "google";
+
+export interface ProviderOptions {
+  /**
+   * API key for the provider. When omitted, the provider falls back to the
+   * matching environment variable (ANTHROPIC_API_KEY, OPENAI_API_KEY,
+   * GOOGLE_API_KEY).
+   *
+   * The extension passes the key stored in the VSCode SecretStorage; the CLI
+   * scripts rely on the `.env` fallback. `core` never reads SecretStorage
+   * itself — it must stay free of any VSCode dependency.
+   */
+  apiKey?: string;
+}

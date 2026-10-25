@@ -107,7 +107,7 @@ Monorepo com npm/pnpm workspaces: `core` não depende de nada do VSCode (testáv
 
 - [ ] Sidebar view com botão de análise + animação simples da mosca "procurando"
 - [ ] Pipeline de 3 agentes (Triagem → Análise Contextual → Feedback Educativo)
-- [ ] Seleção de provedor de IA (BYOK) com pelo menos 1 provedor funcional de ponta a ponta (os outros 2 podem vir depois)
+- [x] Seleção de provedor de IA (BYOK) com pelo menos 1 provedor funcional de ponta a ponta (os outros 2 podem vir depois) — Anthropic funcional; chave guardada na `SecretStorage` via `FlyCheck: Configurar chave`. Falta o seletor de provedor, que só faz sentido quando OpenAI/Google saírem de placeholder.
 - [ ] Badge nos arquivos com problema no Explorer nativo
 - [ ] Mosca pousando em blocos de código (não linhas soltas) ao abrir arquivo já analisado
 - [ ] CodeLens + webview com balão de explicação didática
