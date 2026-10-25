@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Finding, EducationalFeedback } from "@flycheck/core";
 import * as vscode from "vscode";
-import { mockTabGroups } from "../__mocks__/vscode";
+import { mockTabGroups, mockEditorRevealRange } from "../__mocks__/vscode";
 import { registerShowFeedbackCommand } from "./showFeedback";
 import { FeedbackPanel } from "../webview/feedbackPanel";
 
@@ -248,6 +248,46 @@ describe("gerenciamento de abas (showFeedback)", () => {
     expect(vscode.window.showTextDocument).toHaveBeenCalledTimes(2);
     // Nenhuma aba foi fechada
     expect(mockTabGroups.close).not.toHaveBeenCalled();
+  });
+
+  it("aba fixada (isPinned) não é fechada por closeManagedTabIfSafe", async () => {
+    const handler = getHandler(context);
+    const findingA = makeFinding("a-1", uriA.fsPath);
+    const findingB = makeFinding("b-1", uriB.fsPath);
+
+    // FlyCheck abre A (não estava aberta)
+    mockTabGroups.all = [];
+    await handler(findingA, undefined, uriA);
+
+    // A está aberta e fixada
+    const tabA = makeTab(uriA, false, true /* isPinned */);
+    mockTabGroups.all = [{ tabs: [tabA] }];
+
+    // Clique em B → A está fixada, NÃO deve ser fechada
+    await handler(findingB, undefined, uriB);
+
+    expect(mockTabGroups.close).not.toHaveBeenCalled();
+  });
+
+  it("com foco no painel (activeTextEditor undefined), clicar em mesmo arquivo aplica seleção com revealRange", async () => {
+    // Simula foco no WebView: activeTextEditor = undefined
+    (vscode.window as unknown as { activeTextEditor: unknown }).activeTextEditor = undefined;
+
+    const handler = getHandler(context);
+    const finding = { ...makeFinding("a-2", uriA.fsPath), startLine: 20, endLine: 22 };
+
+    // Clicar uma vez no achado do arquivo A já aberto
+    const tabA = makeTab(uriA);
+    mockTabGroups.all = [{ tabs: [tabA] }];
+    await handler(finding, undefined, uriA);
+
+    // revealRange deve ser chamado independente de activeTextEditor
+    expect(mockEditorRevealRange).toHaveBeenCalledWith(
+      expect.anything(),
+      vscode.TextEditorRevealType.InCenter
+    );
+
+    (vscode.window as unknown as { activeTextEditor: unknown }).activeTextEditor = undefined;
   });
 
   it("3 arquivos em sequência → fecha o anterior a cada troca, mantém só o último", async () => {

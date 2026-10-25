@@ -124,6 +124,9 @@ export const Uri = {
   },
 };
 
+export const mockEditorRevealRange = vi.fn();
+export const mockEditor = { revealRange: mockEditorRevealRange };
+
 export const mockTabGroups = {
   all: [] as Array<{
     tabs: Array<{
@@ -197,7 +200,7 @@ export const window = {
       asWebviewUri: vi.fn((uri: unknown) => uri),
     },
   })),
-  showTextDocument: vi.fn(),
+  showTextDocument: vi.fn().mockResolvedValue(mockEditor),
   tabGroups: mockTabGroups,
   withProgress: vi.fn(
     async (

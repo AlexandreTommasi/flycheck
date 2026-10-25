@@ -100,12 +100,16 @@ export function registerShowFeedbackCommand(context: vscode.ExtensionContext): v
           );
           // Fixed ViewColumn.One so the preview-tab reuse is reliable,
           // independent of workbench.editor.enablePreview.
-          await vscode.window.showTextDocument(doc, {
+          // Capture the editor to call revealRange explicitly: with preserveFocus:true
+          // and focus in the WebView panel, the 'selection' option alone does not scroll
+          // the editor to the finding's line.
+          const editor = await vscode.window.showTextDocument(doc, {
             preserveFocus: true,
             preview: true,
             selection: range,
             viewColumn: vscode.ViewColumn.One,
           });
+          editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
 
           if (!alreadyOpen) {
             // FlyCheck just opened this file — track it for potential close later.
