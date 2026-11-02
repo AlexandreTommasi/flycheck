@@ -1,6 +1,6 @@
 import { readFileSync } from "fs";
 import { findFiles } from "../triage/files";
-import { Finding, generateFindingId } from "../types";
+import { Finding, DiscardedFinding, generateFindingId } from "../types";
 import type { ErrorReporter } from "../logging/types";
 import type { AIProvider, TokenUsage } from "../providers/types";
 import { expandToBlock, deduplicateFindings } from "../shared/expandToBlock";
@@ -98,6 +98,8 @@ export interface DefensiveFilterResult {
   discardedByCategory: Map<string, number>;
   /** Counts how many analysis critical findings were capped to important, keyed by category. */
   cappedCriticalByCategory: Map<string, number>;
+  /** Full details of every discarded finding, in discard order. */
+  discardedFindings: DiscardedFinding[];
 }
 
 /**
@@ -112,25 +114,26 @@ export interface DefensiveFilterResult {
  *                              mantém o de maior severidade (triage > analysis no empate)
  *
  * Only "critical" and "important" findings survive; all discarded findings are
- * counted in discardedByCategory for logging.
+ * counted in discardedByCategory and listed in discardedFindings for logging.
  */
 export function postProcessFindings(
   triageFindings: Finding[],
   analysisFindings: Finding[]
 ): { findings: Finding[] } & Pick<
   DefensiveFilterResult,
-  "discardedByCategory" | "cappedCriticalByCategory"
+  "discardedByCategory" | "cappedCriticalByCategory" | "discardedFindings"
 > {
   const {
     findings: filteredAnalysis,
     discardedByCategory,
     cappedCriticalByCategory,
+    discardedFindings,
   } = applyDefensiveFilter(analysisFindings, triageFindings);
 
   const combined = [...triageFindings, ...filteredAnalysis];
   const findings = deduplicateByRange(combined);
 
-  return { findings, discardedByCategory, cappedCriticalByCategory };
+  return { findings, discardedByCategory, cappedCriticalByCategory, discardedFindings };
 }
 
 /**
@@ -151,6 +154,7 @@ export function applyDefensiveFilter(
   const discardedByCategory = new Map<string, number>();
   const cappedCriticalByCategory = new Map<string, number>();
   const findings: Finding[] = [];
+  const discardedFindings: DiscardedFinding[] = [];
 
   for (const finding of analysisFindings) {
     // Pass 1: defensive category without triage overlap → DISCARD
@@ -163,6 +167,14 @@ export function applyDefensiveFilter(
           finding.category,
           (discardedByCategory.get(finding.category) ?? 0) + 1
         );
+        discardedFindings.push({
+          file: finding.file,
+          startLine: finding.startLine,
+          endLine: finding.endLine,
+          category: finding.category,
+          severity: finding.severity,
+          technicalDescription: finding.technicalDescription,
+        });
         continue;
       }
     }
@@ -180,7 +192,7 @@ export function applyDefensiveFilter(
     findings.push(finding);
   }
 
-  return { findings, discardedByCategory, cappedCriticalByCategory };
+  return { findings, discardedByCategory, cappedCriticalByCategory, discardedFindings };
 }
 
 /**

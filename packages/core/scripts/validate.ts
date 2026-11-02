@@ -6,7 +6,7 @@ import { analyzeProject, postProcessFindings } from "../src/analysis/index";
 import { generateFeedback } from "../src/feedback/index";
 import { buildCodeMap } from "./pipeline-runner";
 import { AnthropicProvider } from "../src/providers/anthropic";
-import type { Finding } from "../src/types";
+import type { DiscardedFinding, Finding } from "../src/types";
 import type { TokenUsage } from "../src/providers/types";
 
 // ---------------------------------------------------------------------------
@@ -43,6 +43,18 @@ export interface FindingMatchInfo {
   /** Matched gabarito id (vuln-XXX or safe-XXX), or "nenhum". */
   matchedStrict: string;
   /** Matched gabarito id (vuln-XXX or safe-XXX), or "nenhum". */
+  matchedLocation: string;
+}
+
+/** Discarded finding with relative path + location match against the gabarito. */
+export interface DiscardedFindingMatchInfo {
+  file: string;
+  startLine: number;
+  endLine: number;
+  severity: string;
+  category: string;
+  technicalDescription: string;
+  /** Matched gabarito id (vuln-XXX or safe-XXX), or "nenhum". Location-only (no category filter). */
   matchedLocation: string;
 }
 
@@ -204,6 +216,31 @@ export function annotateFindings(
   }));
 }
 
+/**
+ * Annotates discarded findings with a location match against the gabarito and
+ * relativises the file path. Category matching is not applied — discarded
+ * findings are defensive by definition and would not match vuln categories.
+ */
+export function annotateDiscardedFindings(
+  discarded: DiscardedFinding[],
+  expected: ExpectedEntry[],
+  projectDir: string
+): DiscardedFindingMatchInfo[] {
+  const vulnEntries = expected.filter((e) => e.kind === "vuln");
+  const safeEntries = expected.filter((e) => e.kind === "safe");
+
+  return discarded.map((f) => {
+    const relFile = normalizeRelPath(f.file, projectDir);
+
+    const vulnMatch = vulnEntries.find((e) => e.file === relFile && linesOverlap(f, e));
+    if (vulnMatch) {
+      return { ...f, file: relFile, matchedLocation: vulnMatch.id };
+    }
+    const safeMatch = safeEntries.find((e) => e.file === relFile && linesOverlap(f, e));
+    return { ...f, file: relFile, matchedLocation: safeMatch?.id ?? "nenhum" };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Metrics computation (exported for tests)
 // ---------------------------------------------------------------------------
@@ -342,6 +379,7 @@ interface RunBundle {
   location: RunMetrics;
   rawFindings: Finding[];
   annotatedFindings: FindingMatchInfo[];
+  discardedAnnotated: DiscardedFindingMatchInfo[];
 }
 
 async function runOnce(
@@ -365,10 +403,11 @@ async function runOnce(
     }
   );
 
-  const { findings: allFindings, discardedByCategory } = postProcessFindings(
-    triageFindings,
-    rawAnalysisFindings
-  );
+  const {
+    findings: allFindings,
+    discardedByCategory,
+    discardedFindings,
+  } = postProcessFindings(triageFindings, rawAnalysisFindings);
 
   let feedbacksGenerated = 0;
   let feedbackTokens: TokenUsage | undefined;
@@ -419,6 +458,7 @@ async function runOnce(
     location: computeMetrics(locationMatch, expected, extra),
     rawFindings: allFindings,
     annotatedFindings: annotateFindings(allFindings, strictMatch, locationMatch, projectDir),
+    discardedAnnotated: annotateDiscardedFindings(discardedFindings, expected, projectDir),
   };
 }
 
@@ -592,6 +632,7 @@ async function main(): Promise<void> {
       strict: bundle.strict,
       location: bundle.location,
       findings: bundle.annotatedFindings,
+      discardedFindings: bundle.discardedAnnotated,
     });
     printDualRunSummary(bundle.strict, bundle.location, i + 1);
   }

@@ -16,6 +16,16 @@ export interface Finding {
   technicalDescription: string;
 }
 
+/** A defensive-category analysis finding that was discarded by the noise filter. */
+export interface DiscardedFinding {
+  file: string;
+  startLine: number;
+  endLine: number;
+  category: string;
+  severity: "critical" | "important";
+  technicalDescription: string;
+}
+
 export interface EducationalFeedback {
   findingId: string;
   flySpeech: string;
