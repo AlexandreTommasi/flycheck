@@ -138,10 +138,11 @@ export function registerScanWorkspaceCommand(context: vscode.ExtensionContext): 
           );
 
           // Apply defensive noise filter + range deduplication — same pipeline as the CLI runner.
-          const { findings: allFindings, discardedByCategory } = postProcessFindings(
-            triageFindings,
-            rawAnalysisFindings
-          );
+          const {
+            findings: allFindings,
+            discardedByCategory,
+            discardedFindings,
+          } = postProcessFindings(triageFindings, rawAnalysisFindings);
           const analysisFindings = allFindings.filter((f) => f.origin === "analysis");
           const discardedTotal = [...discardedByCategory.values()].reduce((s, n) => s + n, 0);
           if (discardedTotal > 0) {
@@ -178,6 +179,7 @@ export function registerScanWorkspaceCommand(context: vscode.ExtensionContext): 
             feedbacksExcluded: findingsForFeedback.length - feedbacks.length,
             findings: allFindings,
             discardedByCategory,
+            discardedFindings,
           });
 
           // Publish results to the store so decorations and badges update automatically.

@@ -479,6 +479,58 @@ describe("applyDefensiveFilter", () => {
     expect(discardedByCategory.get("missing-validation")).toBe(1);
   });
 
+  it("discarded finding appears in discardedFindings with file, lines, category, severity, and description", () => {
+    const f = makeAnalysisFinding(FILE, "missing-validation", "important", 5, 8);
+    const { discardedFindings } = applyDefensiveFilter([f], []);
+
+    expect(discardedFindings).toHaveLength(1);
+    const d = discardedFindings[0]!;
+    expect(d.file).toBe(FILE);
+    expect(d.startLine).toBe(5);
+    expect(d.endLine).toBe(8);
+    expect(d.category).toBe("missing-validation");
+    expect(d.severity).toBe("important");
+    expect(d.technicalDescription).toBe("desc for missing-validation");
+  });
+
+  it("discardedFindings stores the exact file path passed in (relativization is the caller's job)", () => {
+    const absoluteFile = "/workspace/some/deep/path/app.ts";
+    const f = makeAnalysisFinding(absoluteFile, "missing-error-handling", "important", 10);
+    const { discardedFindings } = applyDefensiveFilter([f], []);
+
+    expect(discardedFindings[0]!.file).toBe(absoluteFile);
+  });
+
+  it("kept findings are unchanged when some findings are discarded", () => {
+    const defensive = makeAnalysisFinding(FILE, "missing-validation", "important", 1, 3);
+    const real = makeAnalysisFinding(FILE, "sql-injection", "critical", 10, 12);
+    const { findings, discardedFindings } = applyDefensiveFilter([defensive, real], []);
+
+    expect(discardedFindings).toHaveLength(1);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.category).toBe("sql-injection");
+    expect(findings[0]!.startLine).toBe(10);
+  });
+
+  it("finding kept due to triage overlap is NOT in discardedFindings", () => {
+    const f = makeAnalysisFinding(FILE, "missing-validation", "important", 5, 7);
+    const t = makeTriageFinding(FILE, 6);
+    const { discardedFindings } = applyDefensiveFilter([f], [t]);
+
+    expect(discardedFindings).toHaveLength(0);
+  });
+
+  it("multiple discards accumulate correctly in discardedFindings", () => {
+    const f1 = makeAnalysisFinding(FILE, "missing-null-check", "important", 1);
+    const f2 = makeAnalysisFinding(FILE, "missing-null-check", "important", 2);
+    const f3 = makeAnalysisFinding(FILE, "unhandled-error", "important", 3);
+    const { discardedFindings, discardedByCategory } = applyDefensiveFilter([f1, f2, f3], []);
+
+    expect(discardedFindings).toHaveLength(3);
+    expect(discardedByCategory.get("missing-null-check")).toBe(2);
+    expect(discardedByCategory.get("unhandled-error")).toBe(1);
+  });
+
   it("keeps finding at original severity when a triage finding overlaps on the same file", () => {
     const f = makeAnalysisFinding(FILE, "missing-validation", "important", 5, 7);
     const t = makeTriageFinding(FILE, 6);
@@ -703,6 +755,27 @@ describe("postProcessFindings", () => {
     expect(findings).toHaveLength(1); // only triage survives
     expect(findings[0]!.origin).toBe("triage");
     expect(discardedByCategory.get("missing-error-handling")).toBe(1);
+  });
+
+  it("4f: discardedFindings is populated and findings list is unchanged", () => {
+    const triage = makeTriageFinding(FILE, 1);
+    const defensive = makeAnalysisFinding(FILE, "missing-error-handling", "important", 50, 55);
+    const real = makeAnalysisFinding(FILE, "business-logic-flaw", "important", 80);
+
+    const { findings, discardedFindings } = postProcessFindings([triage], [defensive, real]);
+
+    expect(discardedFindings).toHaveLength(1);
+    const d = discardedFindings[0]!;
+    expect(d.file).toBe(FILE);
+    expect(d.startLine).toBe(50);
+    expect(d.endLine).toBe(55);
+    expect(d.category).toBe("missing-error-handling");
+    expect(d.technicalDescription).toBe("desc for missing-error-handling");
+
+    // kept findings contain triage + real; defensive is absent
+    expect(findings.some((f) => f.category === "missing-error-handling")).toBe(false);
+    expect(findings.some((f) => f.category === "business-logic-flaw")).toBe(true);
+    expect(findings.some((f) => f.origin === "triage")).toBe(true);
   });
 
   it("4f: 'missing-authentication-check' is kept even without triage overlap (security exception)", () => {

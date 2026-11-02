@@ -1,5 +1,5 @@
 import * as path from "path";
-import type { Finding, SupportedLanguage } from "../types";
+import type { DiscardedFinding, Finding, SupportedLanguage } from "../types";
 import { appendErrorEvent, appendRunSummary, resolveLogDir } from "./logWriter";
 import { maskSecrets } from "./maskSecrets";
 import { createRunId } from "./runId";
@@ -43,6 +43,7 @@ export interface RunStats {
   feedbacksExcluded: number;
   findings: Finding[];
   discardedByCategory?: Map<string, number>;
+  discardedFindings?: DiscardedFinding[];
   language?: SupportedLanguage;
   analysisTokens?: TokenUsage;
   feedbackTokens?: TokenUsage;
@@ -135,6 +136,19 @@ export function createRunLogger(options: RunLoggerOptions): RunLogger {
         ? [...stats.discardedByCategory.values()].reduce((s, n) => s + n, 0)
         : undefined;
 
+      const scrub = (s: string) => scrubPaths(maskSecrets(s), options.rootPath);
+      const discardedFindings: DiscardedFinding[] | undefined =
+        stats.discardedFindings && stats.discardedFindings.length > 0
+          ? stats.discardedFindings.map((f) => ({
+              file: relativizeFile(f.file, options.rootPath),
+              startLine: f.startLine,
+              endLine: f.endLine,
+              category: f.category,
+              severity: f.severity,
+              technicalDescription: scrub(f.technicalDescription),
+            }))
+          : undefined;
+
       const summary: RunSummary = {
         runId,
         timestamp: new Date().toISOString(),
@@ -147,6 +161,7 @@ export function createRunLogger(options: RunLoggerOptions): RunLogger {
         feedbacksExcluded: stats.feedbacksExcluded,
         findingsBySeverity: countBySeverity(stats.findings),
         ...(discardedByCategory && { discardedByCategory, discardedTotal }),
+        ...(discardedFindings && { discardedFindings }),
         language: stats.language ?? "pt-BR",
         durationMs: Date.now() - startedAt,
         ...(stats.analysisTokens && { analysisTokens: toAgentTokenSummary(stats.analysisTokens) }),

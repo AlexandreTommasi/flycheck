@@ -1,4 +1,4 @@
-import type { SupportedLanguage } from "../types";
+import type { DiscardedFinding, SupportedLanguage } from "../types";
 
 /** Token and cost totals for one agent across all its LLM calls in a single run. */
 export interface AgentTokenSummary {
@@ -12,9 +12,9 @@ export interface AgentTokenSummary {
 /**
  * One line of `runs.jsonl` — a statistical summary of a single pipeline run.
  *
- * Privacy contract: this record NEVER carries source code or LLM output.
- * Only counts, categories and the target folder NAME (not its absolute path,
- * which would leak the personal directory layout of whoever ran the pipeline).
+ * Privacy contract: this record never carries raw source code.
+ * Paths are stored relative to the project root; technicalDescription values
+ * are masked for secrets and scrubbed of absolute paths before storage.
  */
 export interface RunSummary {
   runId: string;
@@ -29,6 +29,8 @@ export interface RunSummary {
   findingsBySeverity: Record<"critical" | "important", number>;
   discardedByCategory?: Record<string, number>;
   discardedTotal?: number;
+  /** Full details of every finding discarded by the defensive noise filter (paths relative, text masked). */
+  discardedFindings?: DiscardedFinding[];
   language: SupportedLanguage;
   durationMs: number;
   analysisTokens?: AgentTokenSummary;
